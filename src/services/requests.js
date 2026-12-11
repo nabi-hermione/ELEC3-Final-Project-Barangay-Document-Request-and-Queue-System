@@ -21,7 +21,7 @@ export function validateRequest(input = {}) {
       throw new Error(`${field} is required`);
     }
   }
-  if (!(input.docType in FEES)) {
+  if (!(Object.hasOwn(FEES, input.docType))) {
     throw new Error(`Unknown document type: ${input.docType}`);
   }
   if (input.purpose.trim().length < 5) {
@@ -31,7 +31,7 @@ export function validateRequest(input = {}) {
 }
 
 export function computeFee(docType) {
-  if (!(docType in FEES)) {
+  if (!(Object.hasOwn(FEES, docType))) {
     throw new Error(`Unknown document type: ${docType}`);
   }
   return FEES[docType];
