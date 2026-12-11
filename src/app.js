@@ -19,7 +19,14 @@ export function createApp(db, deps = {}) {
   const createInvoice = deps.createInvoice ?? hitpayCreateInvoice;
 
   // third-party middleware
-  app.use(helmet());
+  // helmet's default CSP has "upgrade-insecure-requests", which makes some browsers
+  // load CSS/JS over https on plain http://localhost or a LAN IP, so pages show no styles.
+  // Keep it only in production (Render serves HTTPS).
+  const production = process.env.NODE_ENV === 'production';
+  app.use(helmet({
+    contentSecurityPolicy: { directives: { upgradeInsecureRequests: production ? [] : null } },
+    hsts: production,
+  }));
   app.use(cors({ origin: process.env.APP_URL ?? 'http://localhost:3000', credentials: true }));
   // built-in middleware
   app.use(express.json({ limit: '100kb' }));
