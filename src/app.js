@@ -35,6 +35,7 @@ export function createApp(db, deps = {}) {
   app.use(logger);
   app.use(loadSession);
 
+  app.get('/architecture', (req, res) => res.sendFile(path.resolve('public', 'architecture.html')));
   app.get('/favicon.ico', (req, res) => res.status(204).end());
   // HitPay sends the resident back to /requests/:id after the test checkout
   app.get('/requests/:id', (req, res) => res.redirect(`/resident.html?paid=${Number(req.params.id)}`));

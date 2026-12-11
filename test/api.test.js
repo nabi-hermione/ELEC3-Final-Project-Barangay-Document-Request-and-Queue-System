@@ -294,6 +294,16 @@ describe('pages', () => {
     }
   });
 
+  test('architecture page is at /architecture and docs/architecture.html is the same file', async () => {
+    const res = await fetch(`${baseUrl}/architecture`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /Status legend/);
+    const { readFileSync } = await import('node:fs');
+    assert.equal(readFileSync('docs/architecture.html', 'utf8'), readFileSync('public/architecture.html', 'utf8'),
+      'copy public/architecture.html to docs/architecture.html after editing');
+  });
+
   test('HitPay return URL redirects to the resident page', async () => {
     const res = await fetch(`${baseUrl}/requests/5`, { redirect: 'manual' });
     assert.equal(res.status, 302);

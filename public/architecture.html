@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture · Barangay Document Request and Queue System</title>
+  <!-- Self-contained on purpose: the same file is saved as docs/architecture.html and opens without the server. -->
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9; --card: #ffffff; --text: #1c2430; --muted: #4d5869; --border: #c9d1dc;
+      --live: #067647; --inactive: #5b6474; --simulated: #8a4b00; --planned: #6941c6; --link: #1d4ed8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #11151c; --card: #1b212b; --text: #e8ecf2; --muted: #a9b4c3; --border: #334055;
+        --live: #6ee7a8; --inactive: #b4bdca; --simulated: #fcc66b; --planned: #c4b5fd; --link: #8fb3ff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+    a { color: var(--link); }
+    :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+    h1 { font-size: 1.6rem; margin: .5rem 0; }
+    h2 { font-size: 1.2rem; margin: 2rem 0 .75rem; }
+    .summary { max-width: 70ch; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+
+    /* status badges */
+    .s { display: inline-block; font-size: .78rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; border: 2px solid currentColor; white-space: nowrap; }
+    .s.live { color: var(--live); }
+    .s.inactive { color: var(--inactive); border-style: dotted; }
+    .s.simulated { color: var(--simulated); border-style: dashed; }
+    .s.planned { color: var(--planned); border-style: double; border-width: 3px; }
+    .legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; list-style: none; padding: 0; margin: .75rem 0 0; }
+    .legend li { display: flex; gap: .5rem; align-items: center; }
+
+    /* layer diagram */
+    .layer { background: var(--card); border: 1px solid var(--border); border-left: 6px solid var(--link); border-radius: 10px; padding: .75rem 1rem; }
+    .layer h3 { margin: 0 0 .5rem; font-size: 1rem; }
+    .layer .num { color: var(--muted); font-weight: 400; }
+    .boxes { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    .box { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .6rem; }
+    .box strong { display: block; }
+    .box small { color: var(--muted); display: block; }
+    .box code { font-size: .8rem; }
+    .arrow { display: flex; align-items: center; gap: .6rem; padding: .35rem 0 .35rem 1.5rem; color: var(--muted); font-size: .9rem; }
+    .arrow::before { content: "↓"; font-size: 1.3rem; color: var(--text); }
+
+    /* flows and deploy steps */
+    .flows { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    ol.steps { margin: .5rem 0 0; padding-left: 1.25rem; }
+    ol.steps li { margin-bottom: .4rem; }
+    .deploy { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; list-style: none; padding: 0; }
+    .deploy li { flex: 1 1 180px; }
+    .deploy li .box { height: 100%; }
+    .note { border-left: 4px solid var(--planned); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .4rem; border-bottom: 1px solid var(--border); }
+    .scroll { overflow-x: auto; }
+    #legend-title, .note p { margin-top: 0; }
+    @media (max-width: 640px) { .arrow { padding-left: .5rem; } }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/">← Back to the system</a></p>
+  <h1>Barangay Document Request and Queue System — Architecture</h1>
+  <p class="summary">
+    Residents request a Barangay Clearance, Certificate of Residency or Certificate of Indigency online, get a daily queue
+    number, pay in HitPay <strong>test mode</strong>, and claim the document with a QR claim stub. The secretary moves each
+    request through <em>submitted → for payment → ready → released</em> and keeps a release log. The captain sees a monthly
+    report with CSV export. One Node.js + Express app serves both the pages and the JSON API, and stores data in SQLite.
+  </p>
+
+  <section class="card" aria-labelledby="legend-title">
+    <h2 id="legend-title">Status legend</h2>
+    <ul class="legend">
+      <li><span class="s live">Live</span> built and working now</li>
+      <li><span class="s inactive">Inactive</span> built, but switched off until a setting is added</li>
+      <li><span class="s simulated">Simulated</span> works in test/sandbox mode, no real money or data</li>
+      <li><span class="s planned">Planned</span> not built yet</li>
+    </ul>
+  </section>
+
+  <h2 id="layers-title">Layers (top to bottom)</h2>
+  <div role="list" aria-labelledby="layers-title">
+    <section class="layer" role="listitem">
+      <h3><span class="num">1</span> Users</h3>
+      <div class="boxes">
+        <div class="box"><strong>Resident <span class="s live">Live</span></strong><small>Registers, requests, pays (test), shows claim stub</small></div>
+        <div class="box"><strong>Secretary <span class="s live">Live</span></strong><small>Today's queue, status buttons, release log</small></div>
+        <div class="box"><strong>Captain <span class="s live">Live</span></strong><small>Monthly report, CSV, staff overview</small></div>
+      </div>
+    </section>
+    <div class="arrow">HTTPS · browser loads HTML, CSS, JS</div>
+
+    <section class="layer" role="listitem">
+      <h3><span class="num">2</span> Hosting and delivery</h3>
+      <div class="boxes">
+        <div class="box"><strong>Local PC <span class="s live">Live</span></strong><small><code>npm start</code> → http://localhost:3000</small></div>
+        <div class="box"><strong>GitHub <span class="s live">Live</span></strong><small>Source code, branches per member, pull requests</small></div>
+        <div class="box"><strong>Render free tier <span class="s planned">Planned</span></strong><small>Web service, HTTPS, <code>npm start</code>. Sleeps when idle; SQLite resets on restart, so the app re-seeds</small></div>
+      </div>
+    </section>
+    <div class="arrow">Static files from <code>public/</code> · pages call the API with fetch</div>
+
+    <section class="layer" role="listitem">
+      <h3><span class="num">3</span> Frontend (<code>public/</code>)</h3>
+      <div class="boxes">
+        <div class="box"><strong>Login and register <span class="s live">Live</span></strong><small><code>login.html</code>, <code>register.html</code></small></div>
+        <div class="box"><strong>Resident pages <span class="s live">Live</span></strong><small><code>resident.html</code>, <code>claim.html</code> (QR + claim date)</small></div>
+        <div class="box"><strong>Secretary page <span class="s live">Live</span></strong><small><code>secretary.html</code> (queue, release, holidays)</small></div>
+        <div class="box"><strong>Captain page <span class="s live">Live</span></strong><small><code>captain.html</code> (report, CSV, staff)</small></div>
+        <div class="box"><strong>Shared code <span class="s live">Live</span></strong><small><code>js/common.js</code>: fetch wrapper, loading/error/empty messages, confirm dialog</small></div>
+      </div>
+    </section>
+    <div class="arrow">HTTPS · JSON (<code>/api/...</code>) · session cookie (HttpOnly)</div>
+
+    <section class="layer" role="listitem">
+      <h3><span class="num">4</span> Backend (Express app, <code>src/</code>)</h3>
+      <div class="boxes">
+        <div class="box"><strong>Express app <span class="s live">Live</span></strong><small><code>app.js</code>, <code>server.js</code></small></div>
+        <div class="box"><strong>Middleware <span class="s live">Live</span></strong><small>helmet, cors, <code>express.json</code>, logger, sessions + role checks, error handler</small></div>
+        <div class="box"><strong>Routes and controllers <span class="s live">Live</span></strong><small><code>routes/</code>: auth, requests, payments, reports, staff, holidays</small></div>
+        <div class="box"><strong>Services <span class="s live">Live</span></strong><small>requests (rules, fees), queue, release, report, payments, qr, holidays, auth</small></div>
+      </div>
+    </section>
+    <div class="arrow">SQL queries (<code>node:sqlite</code>) · file writes (<code>fs</code>)</div>
+
+    <section class="layer" role="listitem">
+      <h3><span class="num">5</span> Data</h3>
+      <div class="boxes">
+        <div class="box"><strong>users <span class="s live">Live</span></strong><small>name, email, scrypt password hash, role</small></div>
+        <div class="box"><strong>requests <span class="s live">Live</span></strong><small>document, purpose, fee, status, queue number</small></div>
+        <div class="box"><strong>payments <span class="s live">Live</span></strong><small>HitPay invoice, amount, status, reference number</small></div>
+        <div class="box"><strong>release_log <span class="s live">Live</span></strong><small>who received it, who released it, when</small></div>
+        <div class="box"><strong>Files <span class="s live">Live</span></strong><small><code>data/release-log.jsonl</code>, <code>data/reports/*.csv</code></small></div>
+      </div>
+    </section>
+    <div class="arrow">HTTPS · JSON / PNG from the backend only · webhook back to us</div>
+
+    <section class="layer" role="listitem">
+      <h3><span class="num">6</span> External APIs and payment provider</h3>
+      <div class="boxes">
+        <div class="box"><strong>HitPay sandbox <span class="s simulated">Simulated</span></strong><small>Test payments. <span class="s inactive">Inactive</span> until <code>HITPAY_API_KEY</code> is in <code>.env</code></small></div>
+        <div class="box"><strong>goQR <span class="s live">Live</span></strong><small>Claim stub QR image, no key, cached</small></div>
+        <div class="box"><strong>Nager.Date v4 <span class="s live">Live</span></strong><small>PH holidays for the claim date, no key, cached per year</small></div>
+        <div class="box"><strong>PSGC <span class="s planned">Planned</span></strong><small>Province / city / barangay address picker</small></div>
+        <div class="box"><strong>Resend or Brevo <span class="s planned">Planned</span></strong><small>"Ready for release" email</small></div>
+      </div>
+    </section>
+  </div>
+
+  <h2>Main flows</h2>
+  <div class="flows">
+    <section class="card" aria-labelledby="flow1">
+      <h3 id="flow1">Flow 1 · Resident submits a request</h3>
+      <ol class="steps">
+        <li>Resident fills in the form on <code>resident.html</code>; the page checks the fields first.</li>
+        <li><code>POST /api/requests</code> (JSON) with the session cookie.</li>
+        <li>Middleware checks the login and the <em>resident</em> role.</li>
+        <li><code>validateRequest()</code> checks the input; <code>computeFee()</code> sets the fee on the server.</li>
+        <li><code>nextQueueNumber()</code> gives today's next number, e.g. <code>2026-12-11-006</code>.</li>
+        <li>SQL <code>INSERT</code> into <code>requests</code>; the API answers <code>201</code> with the queue number.</li>
+        <li>The page shows the success message and the new queue number.</li>
+      </ol>
+    </section>
+    <section class="card" aria-labelledby="flow2">
+      <h3 id="flow2">Flow 2 · Receiving a payment webhook <span class="s simulated">Simulated</span></h3>
+      <ol class="steps">
+        <li>Secretary marks the request <em>for payment</em>.</li>
+        <li>Resident clicks <strong>Pay (test)</strong> → <code>POST /api/requests/:id/pay</code>.</li>
+        <li><code>createInvoice()</code> calls the HitPay sandbox with the amount from the database.</li>
+        <li>Resident pays on HitPay's test checkout and is sent back to <code>/requests/:id</code>.</li>
+        <li>HitPay calls <code>POST /api/payments/webhook</code> (form data).</li>
+        <li><code>verifyWebhook()</code> checks the HMAC-SHA256 signature with the salt; a bad signature gets <code>401</code>.</li>
+        <li><code>parseWebhook()</code> → payment saved with its reference number, request moves to <em>ready</em>.</li>
+      </ol>
+    </section>
+    <section class="card" aria-labelledby="flow3">
+      <h3 id="flow3">Flow 3 · Secretary releases a document</h3>
+      <ol class="steps">
+        <li>Resident opens the claim stub: QR from goQR, claim date from Nager.Date (weekends and holidays skipped).</li>
+        <li>Secretary picks the request and types who received it, then confirms.</li>
+        <li><code>PUT /api/requests/:id/status</code> with <code>released</code>; <code>canTransition()</code> blocks skipped steps.</li>
+        <li><code>writeReleaseLog()</code> appends to the log file (callback), then one SQL transaction saves <code>release_log</code> and the status.</li>
+        <li>The release log table and the captain's report update.</li>
+      </ol>
+    </section>
+  </div>
+
+  <h2>Deploy steps</h2>
+  <ol class="deploy">
+    <li><div class="box"><strong>1. Local development <span class="s live">Live</span></strong><small><code>npm install</code>, <code>npm run dev</code>, <code>npm test</code></small></div></li>
+    <li><div class="box"><strong>2. GitHub <span class="s live">Live</span></strong><small>Branch per task → pull request → review → merge to <code>main</code></small></div></li>
+    <li><div class="box"><strong>3. Render <span class="s planned">Planned</span></strong><small>Web service from <code>main</code>, start command <code>npm start</code>, variables from <code>.env.example</code></small></div></li>
+    <li><div class="box"><strong>4. Live link <span class="s planned">Planned</span></strong><small>Set <code>APP_URL</code> to the Render URL so HitPay can reach the webhook</small></div></li>
+  </ol>
+
+  <h2>Not built yet</h2>
+  <div class="card note">
+    <p>Render deployment and the live link, the PSGC address picker and the "ready for release" email are
+    <span class="s planned">Planned</span>. HitPay is <span class="s simulated">Simulated</span> only (sandbox) and needs the sandbox key in
+    <code>.env</code>. Sessions are kept in memory, so everyone is logged out when the server restarts.</p>
+  </div>
+
+  <h2>Routes at a glance</h2>
+  <div class="card scroll">
+    <table>
+      <thead><tr><th>Method</th><th>Path</th><th>Who</th></tr></thead>
+      <tbody>
+        <tr><td>POST</td><td><code>/api/auth/register</code>, <code>/login</code>, <code>/logout</code>; GET <code>/me</code></td><td>Anyone</td></tr>
+        <tr><td>GET / POST</td><td><code>/api/requests</code></td><td>Resident (own), staff (all)</td></tr>
+        <tr><td>GET / PUT / DELETE</td><td><code>/api/requests/:id</code></td><td>Owner (edit/cancel while submitted), staff (view)</td></tr>
+        <tr><td>PUT</td><td><code>/api/requests/:id/status</code></td><td>Secretary</td></tr>
+        <tr><td>GET</td><td><code>/api/requests/queue/today</code>, <code>/api/release-log</code></td><td>Secretary, captain</td></tr>
+        <tr><td>POST</td><td><code>/api/requests/:id/pay</code></td><td>Resident</td></tr>
+        <tr><td>GET</td><td><code>/api/requests/:id/qr</code></td><td>Owner, staff</td></tr>
+        <tr><td>POST</td><td><code>/api/payments/webhook</code></td><td>HitPay (signature checked)</td></tr>
+        <tr><td>GET</td><td><code>/api/reports/:month</code>, <code>/api/reports/:month/csv</code>, <code>/api/staff</code></td><td>Captain</td></tr>
+        <tr><td>GET</td><td><code>/api/holidays?year=</code>, <code>/api/holidays/next-working-day</code></td><td>Anyone</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>
