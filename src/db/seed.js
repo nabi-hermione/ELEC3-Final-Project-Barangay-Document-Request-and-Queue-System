@@ -1,0 +1,85 @@
+// Sample data: npm run seed  (wipes the tables and adds fresh fake data)
+import { pathToFileURL } from 'node:url';
+import { openDb } from './index.js';
+import { hashPassword } from '../services/auth.js';
+import { computeFee } from '../services/requests.js';
+import { formatQueueNumber, toDateStr } from '../services/queue.js';
+
+const FIRST = ['Juan', 'Maria', 'Jose', 'Ana', 'Pedro', 'Rosa', 'Mark', 'Grace', 'Paolo', 'Liza',
+  'Ramon', 'Joy', 'Carlo', 'Bea', 'Miguel', 'Ella', 'Rafael', 'Nina', 'Tomas', 'Clara'];
+const LAST = ['Dela Cruz', 'Santos', 'Reyes', 'Garcia', 'Mendoza', 'Torres', 'Flores', 'Ramos',
+  'Villanueva', 'Castillo', 'Aquino', 'Bautista', 'Navarro', 'Salazar', 'Domingo', 'Cruz',
+  'Lopez', 'Rivera', 'Gonzales', 'Mercado'];
+const STREETS = ['Rizal St.', 'Mabini St.', 'Bonifacio Ave.', 'Luna St.', 'Del Pilar St.'];
+const PURPOSES = ['Employment requirement', 'School enrollment', 'Bank account opening',
+  'Scholarship application', 'Medical assistance', 'Business permit'];
+const DOC_TYPES = ['clearance', 'residency', 'indigency'];
+const PER_ROLE = 20;
+const REQUEST_COUNT = 30;
+
+// Test logins (also in the README): resident1@example.com / Resident123!, etc.
+export const TEST_PASSWORDS = { resident: 'Resident123!', secretary: 'Secretary123!', captain: 'Captain123!' };
+
+export function seed(db, { today = new Date() } = {}) {
+  db.exec('DELETE FROM release_log; DELETE FROM payments; DELETE FROM requests; DELETE FROM users;');
+  db.exec("DELETE FROM sqlite_sequence WHERE name IN ('users', 'requests', 'payments', 'release_log');");
+
+  const addUser = db.prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
+  const ids = { resident: [], secretary: [], captain: [] };
+  for (const role of Object.keys(ids)) {
+    // one scrypt hash per role keeps seeding fast; every password is still hashed
+    const hash = hashPassword(TEST_PASSWORDS[role]);
+    for (let i = 1; i <= PER_ROLE; i++) {
+      const name = `${FIRST[(i - 1) % FIRST.length]} ${LAST[(i * 7 + role.length) % LAST.length]}`;
+      const result = addUser.run(name, `${role}${i}@example.com`, hash, role);
+      ids[role].push(Number(result.lastInsertRowid));
+    }
+  }
+
+  const addRequest = db.prepare(`INSERT INTO requests
+    (user_id, full_name, address, doc_type, purpose, fee, status, queue_number, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const addPayment = db.prepare(`INSERT INTO payments
+    (request_id, invoice_id, checkout_url, amount, status, reference, created_at, updated_at)
+    VALUES (?, ?, NULL, ?, 'paid', ?, ?, ?)`);
+  const addRelease = db.prepare(
+    'INSERT INTO release_log (request_id, released_by, receiver, released_at) VALUES (?, ?, ?, ?)');
+
+  const perDay = {};
+  for (let i = 0; i < REQUEST_COUNT; i++) {
+    // spread over the last 40 days; the last 5 requests are from today
+    const daysAgo = i >= REQUEST_COUNT - 5 ? 0 : Math.floor((REQUEST_COUNT - i) * 1.3);
+    const created = new Date(today.getTime() - daysAgo * 86_400_000);
+    const day = toDateStr(created);
+    perDay[day] = (perDay[day] ?? 0) + 1;
+
+    const userId = ids.resident[i % PER_ROLE];
+    const user = db.prepare('SELECT name FROM users WHERE id = ?').get(userId);
+    const docType = DOC_TYPES[i % DOC_TYPES.length];
+    const fee = computeFee(docType);
+    const status = daysAgo === 0 ? 'submitted'
+      : i % 4 === 0 ? 'released'
+        : i % 4 === 1 ? 'ready'
+          : fee > 0 ? 'for_payment' : 'ready';
+    const createdAt = created.toISOString();
+    const result = addRequest.run(userId, user.name, `${10 + i} ${STREETS[i % STREETS.length]}, Barangay San Isidro`,
+      docType, PURPOSES[i % PURPOSES.length], fee, status, formatQueueNumber(day, perDay[day]), createdAt, createdAt);
+    const requestId = Number(result.lastInsertRowid);
+
+    if (fee > 0 && (status === 'ready' || status === 'released')) {
+      addPayment.run(requestId, `test-inv-${requestId}`, fee, `TEST-REF-${1000 + requestId}`, createdAt, createdAt);
+    }
+    if (status === 'released') {
+      addRelease.run(requestId, ids.secretary[i % PER_ROLE], user.name, createdAt);
+    }
+  }
+  return { users: PER_ROLE * 3, requests: REQUEST_COUNT };
+}
+
+// Run directly: node src/db/seed.js
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const db = openDb();
+  const counts = seed(db);
+  console.log(`Seeded ${counts.users} users and ${counts.requests} requests.`);
+  console.log('Logins: resident1@example.com / Resident123!, secretary1@example.com / Secretary123!, captain1@example.com / Captain123!');
+}

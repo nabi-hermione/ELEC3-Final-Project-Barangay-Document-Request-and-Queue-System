@@ -1,0 +1,263 @@
+import { after, before, beforeEach, describe, mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createApp } from '../src/app.js';
+import { openDb } from '../src/db/index.js';
+import { seed, TEST_PASSWORDS } from '../src/db/seed.js';
+import { signFields } from '../src/services/payments.js';
+
+process.env.NODE_ENV = 'test';
+process.env.HITPAY_SALT = 'test-salt';
+
+let server;
+let baseUrl;
+let db;
+let folder;
+const createInvoice = mock.fn(async ({ requestId }) => ({
+  invoiceId: `inv-${requestId}`, checkoutUrl: 'https://sandbox.example/checkout', status: 'pending',
+}));
+
+// tiny client that keeps the login cookie, like a browser
+function client() {
+  let cookie = '';
+  return async (method, url, body) => {
+    const res = await fetch(baseUrl + url, {
+      method,
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const setCookie = res.headers.get('set-cookie');
+    if (setCookie) cookie = setCookie.split(';')[0];
+    const type = res.headers.get('content-type') ?? '';
+    const data = type.includes('json') ? await res.json() : await res.text();
+    return { status: res.status, data };
+  };
+}
+
+async function loginAs(role) {
+  const call = client();
+  const res = await call('POST', '/api/auth/login', { email: `${role}1@example.com`, password: TEST_PASSWORDS[role] });
+  assert.equal(res.status, 200);
+  return call;
+}
+
+const goodRequest = { fullName: 'Juan Dela Cruz', address: '12 Rizal St.', docType: 'clearance', purpose: 'Employment requirement' };
+
+before(async () => {
+  folder = mkdtempSync(path.join(tmpdir(), 'brgy-'));
+  db = openDb(':memory:');
+  process.env.HITPAY_API_KEY = 'test-key';
+  const app = createApp(db, {
+    createInvoice,
+    releaseLogFile: path.join(folder, 'release.jsonl'),
+    reportDir: path.join(folder, 'reports'),
+  });
+  await new Promise((resolve) => { server = app.listen(0, resolve); });
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => {
+  server.close();
+  rmSync(folder, { recursive: true, force: true });
+});
+
+beforeEach(() => {
+  seed(db);
+  createInvoice.mock.resetCalls();
+});
+
+describe('auth', () => {
+  test('register a new resident (positive)', async () => {
+    const res = await client()('POST', '/api/auth/register', { name: 'Ana Reyes', email: 'ana@example.com', password: 'longpassword' });
+    assert.equal(res.status, 201);
+    assert.equal(res.data.role, 'resident');
+  });
+
+  test('register with a short password and bad email shows clear errors (negative)', async () => {
+    const res = await client()('POST', '/api/auth/register', { name: 'Ana', email: 'not-an-email', password: 'short' });
+    assert.equal(res.status, 400);
+    assert.match(res.data.error, /valid email/);
+    assert.match(res.data.error, /at least 8 characters/);
+  });
+
+  test('register with an email that already exists (boundary)', async () => {
+    const res = await client()('POST', '/api/auth/register', { name: 'Copy', email: 'RESIDENT1@example.com', password: 'longpassword' });
+    assert.equal(res.status, 409);
+  });
+
+  test('wrong password gives 401 and /me needs a login', async () => {
+    const call = client();
+    const bad = await call('POST', '/api/auth/login', { email: 'resident1@example.com', password: 'nope' });
+    assert.equal(bad.status, 401);
+    assert.equal(bad.data.error, 'Wrong email or password.');
+    assert.equal((await call('GET', '/api/auth/me')).status, 401);
+  });
+});
+
+describe('requests', () => {
+  test('resident submits a request and gets a queue number and server-side fee', async () => {
+    const resident = await loginAs('resident');
+    const res = await resident('POST', '/api/requests', { ...goodRequest, fee: 0 });
+    assert.equal(res.status, 201);
+    assert.equal(res.data.fee, 100);   // the fee the browser sent is ignored
+    assert.equal(res.data.status, 'submitted');
+    assert.match(res.data.queueNumber, /^\d{4}-\d{2}-\d{2}-\d{3}$/);
+  });
+
+  test('missing purpose is rejected with a clear message', async () => {
+    const resident = await loginAs('resident');
+    const res = await resident('POST', '/api/requests', { ...goodRequest, purpose: '' });
+    assert.equal(res.status, 400);
+    assert.equal(res.data.error, 'purpose is required');
+  });
+
+  test('residents only see their own requests; staff see all', async () => {
+    const resident = await loginAs('resident');
+    const mine = await resident('GET', '/api/requests');
+    const me = await resident('GET', '/api/auth/me');
+    assert.ok(mine.data.length > 0);
+    assert.ok(mine.data.every((r) => r.userId === me.data.id));
+    const secretary = await loginAs('secretary');
+    assert.equal((await secretary('GET', '/api/requests')).data.length, 30);
+  });
+
+  test("a resident cannot open someone else's request", async () => {
+    const secretary = await loginAs('secretary');
+    const other = (await secretary('GET', '/api/requests')).data.find((r) => r.userId !== 1);
+    const resident = await loginAs('resident');
+    assert.equal((await resident('GET', `/api/requests/${other.id}`)).status, 404);
+  });
+
+  test('edit and cancel only while submitted', async () => {
+    const resident = await loginAs('resident');
+    const created = (await resident('POST', '/api/requests', goodRequest)).data;
+    const edited = await resident('PUT', `/api/requests/${created.id}`, { docType: 'indigency' });
+    assert.equal(edited.data.fee, 0);
+    assert.equal((await resident('DELETE', `/api/requests/${created.id}`)).status, 204);
+    assert.equal((await resident('GET', `/api/requests/${created.id}`)).status, 404);
+  });
+
+  test('a resident cannot change status (403)', async () => {
+    const resident = await loginAs('resident');
+    const created = (await resident('POST', '/api/requests', goodRequest)).data;
+    const res = await resident('PUT', `/api/requests/${created.id}/status`, { status: 'ready' });
+    assert.equal(res.status, 403);
+  });
+});
+
+describe('status workflow and release', () => {
+  test('secretary moves submitted -> for_payment, cannot skip to released', async () => {
+    const resident = await loginAs('resident');
+    const created = (await resident('POST', '/api/requests', goodRequest)).data;
+    const secretary = await loginAs('secretary');
+    const skip = await secretary('PUT', `/api/requests/${created.id}/status`, { status: 'released' });
+    assert.equal(skip.status, 409);
+    const ok = await secretary('PUT', `/api/requests/${created.id}/status`, { status: 'for_payment' });
+    assert.equal(ok.data.status, 'for_payment');
+  });
+
+  test('a paid document cannot go straight to ready', async () => {
+    const resident = await loginAs('resident');
+    const created = (await resident('POST', '/api/requests', goodRequest)).data;
+    const secretary = await loginAs('secretary');
+    const res = await secretary('PUT', `/api/requests/${created.id}/status`, { status: 'ready' });
+    assert.equal(res.status, 409);
+  });
+
+  test('release needs a receiver and writes the release log', async () => {
+    const secretary = await loginAs('secretary');
+    const ready = (await secretary('GET', '/api/requests?status=ready')).data[0];
+    const noName = await secretary('PUT', `/api/requests/${ready.id}/status`, { status: 'released' });
+    assert.equal(noName.status, 400);
+    const before = (await secretary('GET', '/api/release-log')).data.length;
+    const res = await secretary('PUT', `/api/requests/${ready.id}/status`, { status: 'released', receiver: 'Maria Santos' });
+    assert.equal(res.data.status, 'released');
+    assert.equal((await secretary('GET', '/api/release-log')).data.length, before + 1);
+  });
+
+  test("today's queue lists today's requests in order", async () => {
+    const secretary = await loginAs('secretary');
+    const res = await secretary('GET', '/api/requests/queue/today');
+    assert.equal(res.status, 200);
+    const numbers = res.data.map((r) => r.queueNumber);
+    assert.deepEqual(numbers, [...numbers].sort());
+  });
+});
+
+describe('payments (HitPay mocked)', () => {
+  async function requestForPayment() {
+    const resident = await loginAs('resident');
+    const created = (await resident('POST', '/api/requests', goodRequest)).data;
+    const secretary = await loginAs('secretary');
+    await secretary('PUT', `/api/requests/${created.id}/status`, { status: 'for_payment' });
+    return { resident, created };
+  }
+
+  test('pay creates a test invoice with the amount from the database', async () => {
+    const { resident, created } = await requestForPayment();
+    const res = await resident('POST', `/api/requests/${created.id}/pay`);
+    assert.equal(res.status, 201);
+    assert.equal(res.data.testMode, true);
+    assert.equal(createInvoice.mock.callCount(), 1);
+    assert.equal(createInvoice.mock.calls[0].arguments[0].amount, 100);
+  });
+
+  test('pay fails with a friendly message when HitPay is down', async () => {
+    const { resident, created } = await requestForPayment();
+    createInvoice.mock.mockImplementationOnce(async () => { throw new Error('HitPay error 500'); });
+    const res = await resident('POST', `/api/requests/${created.id}/pay`);
+    assert.equal(res.status, 502);
+    assert.match(res.data.error, /try again/);
+  });
+
+  test('webhook with a good signature marks the request ready; bad signature is refused', async () => {
+    const { resident, created } = await requestForPayment();
+    await resident('POST', `/api/requests/${created.id}/pay`);
+    const fields = { reference_number: String(created.id), status: 'completed', payment_id: 'PAY-123' };
+    const send = (body) => fetch(`${baseUrl}/api/payments/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(body),
+    });
+    assert.equal((await send({ ...fields, hmac: 'wrong' })).status, 401);
+    assert.equal((await send({ ...fields, hmac: signFields(fields, 'test-salt') })).status, 200);
+    const after = (await resident('GET', `/api/requests/${created.id}`)).data;
+    assert.equal(after.status, 'ready');
+    assert.equal(after.payment.reference, 'PAY-123');
+  });
+});
+
+describe('captain', () => {
+  test('monthly report, CSV download and bad month', async () => {
+    const captain = await loginAs('captain');
+    const month = new Date().toISOString().slice(0, 7);
+    const report = await captain('GET', `/api/reports/${month}`);
+    assert.equal(report.status, 200);
+    assert.ok(report.data.total > 0);
+    const csv = await captain('GET', `/api/reports/${month}/csv`);
+    assert.equal(csv.status, 200);
+    assert.match(csv.data, /^category,key,count/);
+    assert.equal((await captain('GET', '/api/reports/2026-13x')).status, 400);
+  });
+
+  test('empty month gives a zero report (boundary)', async () => {
+    const captain = await loginAs('captain');
+    const res = await captain('GET', '/api/reports/2000-01');
+    assert.equal(res.data.total, 0);
+  });
+
+  test('staff overview is captain-only', async () => {
+    const captain = await loginAs('captain');
+    assert.equal((await captain('GET', '/api/staff')).data.length, 40);
+    const secretary = await loginAs('secretary');
+    assert.equal((await secretary('GET', '/api/staff')).status, 403);
+  });
+});
+
+test('unknown API route gives JSON 404', async () => {
+  const res = await client()('GET', '/api/nothing');
+  assert.equal(res.status, 404);
+  assert.equal(res.data.error, 'Not found.');
+});

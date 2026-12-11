@@ -159,3 +159,6 @@ vite.config.ts.timestamp-*
 # SQLite database
 *.db
 *.sqlite
+
+# Runtime data (database, release log, CSV reports)
+data/
