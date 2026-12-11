@@ -1,0 +1,22 @@
+{
+  "name": "barangay-docs-queue",
+  "version": "0.1.0",
+  "description": "CS-01 Barangay Document Request and Queue System",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prestart": "npm install",
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file=.env src/server.js",
+    "test": "node --test",
+    "seed": "node src/db/seed.js"
+  },
+  "private": true,
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0"
+  }
+}
