@@ -4,12 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Barangay Document Request and Queue System</title>
+  <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+  <header class="top">
+    <a class="brand" href="/">Barangay San Isidro e-Documents</a>
+    <nav><a href="/login.html">Log in</a><a href="/register.html">Register</a></nav>
+  </header>
   <main>
-    <h1>Barangay Document Request and Queue System</h1>
-    <p>The server is running. The pages are coming next.</p>
-    <p>API check: <a href="/api/health">/api/health</a></p>
+    <h1>Request barangay documents online</h1>
+    <div class="grid">
+      <section class="card">
+        <h2>Residents</h2>
+        <p>Request a Barangay Clearance, Certificate of Residency or Certificate of Indigency, get a queue number, pay online (test mode), and show your claim stub QR at the barangay hall.</p>
+        <div class="actions"><a class="button" href="/register.html">Create an account</a><a class="button secondary" href="/login.html">Log in</a></div>
+      </section>
+      <section class="card">
+        <h2>Barangay staff</h2>
+        <p>The secretary manages today's queue and releases documents. The captain sees the monthly report and staff overview.</p>
+        <div class="actions"><a class="button secondary" href="/login.html">Staff log in</a></div>
+      </section>
+    </div>
   </main>
+  <script type="module" src="/js/index.js"></script>
 </body>
 </html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claim stub · Barangay e-Documents</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/resident.html">Barangay San Isidro e-Documents</a>
+    <nav><a href="/resident.html">Back to my requests</a><span id="who"></span><button id="logout" class="secondary" type="button">Log out</button></nav>
+  </header>
+  <main>
+    <section class="card stub" aria-labelledby="stub-title">
+      <h1 id="stub-title">Claim stub</h1>
+      <div id="message" class="message" aria-live="polite"></div>
+      <div id="stub" hidden>
+        <p class="queue-number" id="queue"></p>
+        <img id="qr" alt="QR code for this claim stub" width="200" height="200">
+        <div id="qr-message" class="message" aria-live="polite"></div>
+        <dl>
+          <dt>Document</dt><dd id="doc"></dd>
+          <dt>Name</dt><dd id="name"></dd>
+          <dt>Status</dt><dd id="status"></dd>
+          <dt>Payment reference</dt><dd id="reference"></dd>
+        </dl>
+        <p class="hint">Show this stub and one valid ID at the barangay hall.</p>
+        <div class="actions center no-print"><button type="button" id="print">Print</button></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/js/claim.js"></script>
+</body>
+</html>

@@ -1,9 +1,11 @@
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { Router } from 'express';
 import { canTransition, computeFee, STATUSES, validateRequest } from '../services/requests.js';
 import { nextQueueNumber, toDateStr } from '../services/queue.js';
 import { writeReleaseLog } from '../services/release.js';
+import { claimStubText, fetchQrPng as goQrFetch, QrServiceError } from '../services/qr.js';
 import { requireLogin, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errors.js';
 
@@ -27,7 +29,7 @@ export function toRequest(row) {
   };
 }
 
-export function requestRoutes(db, { createInvoice, releaseLogFile = RELEASE_LOG_FILE }) {
+export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, releaseLogFile = RELEASE_LOG_FILE }) {
   const router = Router();
   const saveReleaseLog = promisify(writeReleaseLog);   // callback API -> Promise
 
@@ -90,6 +92,21 @@ export function requestRoutes(db, { createInvoice, releaseLogFile = RELEASE_LOG_
       .prepare('SELECT receiver, released_at AS releasedAt FROM release_log WHERE request_id = ?')
       .get(row.id);
     res.json({ ...toRequest(row), payment: payment ?? null, release: release ?? null });
+  });
+
+  // Claim stub QR (PNG from goQR), only once the document is ready
+  router.get('/:id/qr', requireLogin, async (req, res) => {
+    const row = findVisibleRequest(req);
+    if (row.status !== 'ready' && row.status !== 'released') {
+      throw new HttpError(409, 'The claim stub is available once the document is ready.');
+    }
+    try {
+      const png = await fetchQrPng(claimStubText(row));
+      res.type('png').set('Cache-Control', 'private, max-age=86400').send(png);
+    } catch (err) {
+      if (err instanceof QrServiceError) throw new HttpError(503, err.message);
+      throw err;
+    }
   });
 
   router.post('/', requireRole('resident'), (req, res) => {
@@ -162,11 +179,22 @@ export function requestRoutes(db, { createInvoice, releaseLogFile = RELEASE_LOG_
     if (next === 'released') {
       const receiver = String(req.body.receiver ?? '').trim();
       if (receiver.length < 2) throw new HttpError(400, 'Enter the name of the person who received the document.');
-      db.prepare('INSERT INTO release_log (request_id, released_by, receiver, released_at) VALUES (?, ?, ?, ?)')
-        .run(row.id, req.user.id, receiver, now);
+      // file log first: if it fails, nothing in the database has changed yet
+      await mkdir(path.dirname(releaseLogFile), { recursive: true });
       await saveReleaseLog(releaseLogFile, { requestId: row.id, releasedBy: req.user.id, receiver });
+      db.exec('BEGIN');
+      try {
+        db.prepare('INSERT INTO release_log (request_id, released_by, receiver, released_at) VALUES (?, ?, ?, ?)')
+          .run(row.id, req.user.id, receiver, now);
+        db.prepare('UPDATE requests SET status = ?, updated_at = ? WHERE id = ?').run(next, now, row.id);
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    } else {
+      db.prepare('UPDATE requests SET status = ?, updated_at = ? WHERE id = ?').run(next, now, row.id);
     }
-    db.prepare('UPDATE requests SET status = ?, updated_at = ? WHERE id = ?').run(next, now, row.id);
     res.json(toRequest(findRequest(row.id)));
   });
 

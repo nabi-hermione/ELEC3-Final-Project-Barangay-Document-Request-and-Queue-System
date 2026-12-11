@@ -19,6 +19,8 @@ const createInvoice = mock.fn(async ({ requestId }) => ({
   invoiceId: `inv-${requestId}`, checkoutUrl: 'https://sandbox.example/checkout', status: 'pending',
 }));
 
+const fetchQrPng = mock.fn(async () => Buffer.from([137, 80, 78, 71]));
+
 // tiny client that keeps the login cookie, like a browser
 function client() {
   let cookie = '';
@@ -36,6 +38,15 @@ function client() {
   };
 }
 
+async function cookieFor(role) {
+  const res = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: `${role}1@example.com`, password: TEST_PASSWORDS[role] }),
+  });
+  return res.headers.get('set-cookie').split(';')[0];
+}
+
 async function loginAs(role) {
   const call = client();
   const res = await call('POST', '/api/auth/login', { email: `${role}1@example.com`, password: TEST_PASSWORDS[role] });
@@ -51,6 +62,7 @@ before(async () => {
   process.env.HITPAY_API_KEY = 'test-key';
   const app = createApp(db, {
     createInvoice,
+    fetchQrPng,
     releaseLogFile: path.join(folder, 'release.jsonl'),
     reportDir: path.join(folder, 'reports'),
   });
@@ -226,6 +238,43 @@ describe('payments (HitPay mocked)', () => {
     const after = (await resident('GET', `/api/requests/${created.id}`)).data;
     assert.equal(after.status, 'ready');
     assert.equal(after.payment.reference, 'PAY-123');
+  });
+});
+
+describe('claim stub QR', () => {
+  test('ready request gives a PNG; submitted request is refused', async () => {
+    const resident = await loginAs('resident');
+    const mine = (await resident('GET', '/api/requests')).data;
+    const ready = mine.find((r) => r.status === 'ready' || r.status === 'released');
+    const res = await fetch(`${baseUrl}/api/requests/${ready.id}/qr`, { headers: { Cookie: await cookieFor('resident') } });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/png');
+    const created = (await resident('POST', '/api/requests', goodRequest)).data;
+    assert.equal((await resident('GET', `/api/requests/${created.id}/qr`)).status, 409);
+  });
+
+  test('QR service down gives 503 with a message', async () => {
+    const { QrServiceError } = await import('../src/services/qr.js');
+    fetchQrPng.mock.mockImplementationOnce(async () => { throw new QrServiceError('The QR service took too long.'); });
+    const secretary = await loginAs('secretary');
+    const ready = (await secretary('GET', '/api/requests?status=ready')).data[0];
+    const res = await secretary('GET', `/api/requests/${ready.id}/qr`);
+    assert.equal(res.status, 503);
+    assert.match(res.data.error, /took too long/);
+  });
+});
+
+describe('pages', () => {
+  test('static pages are served', async () => {
+    for (const page of ['/', '/login.html', '/register.html', '/resident.html', '/secretary.html', '/captain.html', '/claim.html']) {
+      assert.equal((await fetch(baseUrl + page)).status, 200, page);
+    }
+  });
+
+  test('HitPay return URL redirects to the resident page', async () => {
+    const res = await fetch(`${baseUrl}/requests/5`, { redirect: 'manual' });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), '/resident.html?paid=5');
   });
 });
 

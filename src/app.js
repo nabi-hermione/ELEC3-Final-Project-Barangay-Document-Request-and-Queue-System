@@ -27,9 +27,15 @@ export function createApp(db, deps = {}) {
   app.use(logger);
   app.use(loadSession);
 
+  app.get('/favicon.ico', (req, res) => res.status(204).end());
+  // HitPay sends the resident back to /requests/:id after the test checkout
+  app.get('/requests/:id', (req, res) => res.redirect(`/resident.html?paid=${Number(req.params.id)}`));
+
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRoutes(db));
-  app.use('/api/requests', requestRoutes(db, { createInvoice, releaseLogFile: deps.releaseLogFile }));
+  app.use('/api/requests', requestRoutes(db, {
+    createInvoice, fetchQrPng: deps.fetchQrPng, releaseLogFile: deps.releaseLogFile,
+  }));
   app.use('/api/payments', paymentRoutes(db));
   app.use('/api/reports', reportRoutes(db, { reportDir: deps.reportDir }));
   app.use('/api', staffRoutes(db));
