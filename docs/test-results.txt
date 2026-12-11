@@ -1,0 +1,40 @@
+
+> barangay-docs-queue@0.1.0 test
+> node --test
+
+[32m✔ createInvoice: resolves with checkout url (mocked) [90m(6.5904ms)[39m[39m
+[32m✔ createInvoice: rejects when provider fails [90m(1.6298ms)[39m[39m
+[32m✔ createInvoice: amount 0 is rejected (boundary) [90m(0.6164ms)[39m[39m
+[32m✔ verifyWebhook: correct signature passes [90m(6.7068ms)[39m[39m
+[32m✔ verifyWebhook: tampered amount fails [90m(1.1091ms)[39m[39m
+[32m✔ verifyWebhook: missing hmac fails (boundary) [90m(0.4488ms)[39m[39m
+[32m✔ parseWebhook: completed moves request to ready [90m(1.5813ms)[39m[39m
+[32m✔ parseWebhook: failed stays for_payment [90m(5.2062ms)[39m[39m
+[32m✔ nextQueueNumber: continues after the last number of the day [90m(9.1387ms)[39m[39m
+[32m✔ nextQueueNumber: invalid date throws [90m(4.6692ms)[39m[39m
+[32m✔ nextQueueNumber: first of a new day resets to 001 (boundary) [90m(0.5569ms)[39m[39m
+[32m✔ buildMonthlyReport: counts and totals December [90m(3.6213ms)[39m[39m
+[32m✔ buildMonthlyReport: bad month format throws [90m(2.3638ms)[39m[39m
+[32m✔ buildMonthlyReport: empty month gives zeros (boundary) [90m(0.9737ms)[39m[39m
+[32m✔ exportReportCsv: resolves with the file path [90m(27.6631ms)[39m[39m
+[32m✔ exportReportCsv: rejects on bad report [90m(5.2104ms)[39m[39m
+[32m✔ writeReleaseLog: missing receiver gives an error [90m(1.4866ms)[39m[39m
+[32m✔ generateReportFile: resolves with CSV path [90m(9.9085ms)[39m[39m
+[32m✔ generateReportFile: rejects on bad month [90m(1.3886ms)[39m[39m
+[32m✔ validateRequest: complete input passes [90m(3.338ms)[39m[39m
+[32m✔ validateRequest: missing address throws [90m(1.8465ms)[39m[39m
+[32m✔ validateRequest: purpose with exactly 5 chars passes (boundary) [90m(3.1667ms)[39m[39m
+[32m✔ computeFee: clearance is 100 [90m(1.2598ms)[39m[39m
+[32m✔ computeFee: unknown type throws [90m(0.683ms)[39m[39m
+[32m✔ computeFee: indigency is free (boundary 0) [90m(0.4146ms)[39m[39m
+[32m✔ canTransition: submitted to for_payment is allowed [90m(0.4348ms)[39m[39m
+[32m✔ canTransition: released to ready is not allowed [90m(0.3504ms)[39m[39m
+[32m✔ canTransition: unknown status is not allowed (boundary) [90m(0.4633ms)[39m[39m
+[34mℹ tests 28[39m
+[34mℹ suites 0[39m
+[34mℹ pass 28[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 977.0099[39m
