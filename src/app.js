@@ -35,6 +35,10 @@ export function createApp(db, deps = {}) {
   app.use(logger);
   app.use(loadSession);
 
+  // Compare page images: only the slop SCREENSHOTS are served, never the slop pages
+  app.use('/compare/slop', express.static(path.resolve('ai-slop', 'screenshots')));
+  app.use('/compare/real', express.static(path.resolve('docs', 'screenshots')));
+  app.get('/compare', (req, res) => res.sendFile(path.resolve('public', 'compare.html')));
   app.get('/architecture', (req, res) => res.sendFile(path.resolve('public', 'architecture.html')));
   app.get('/favicon.ico', (req, res) => res.status(204).end());
   // HitPay sends the resident back to /requests/:id after the test checkout

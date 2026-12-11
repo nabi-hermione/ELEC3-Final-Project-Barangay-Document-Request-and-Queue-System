@@ -125,3 +125,11 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 }
 .stub dt { font-size: .85rem; color: var(--muted); }
 .stub dd { margin: 0 0 .5rem; font-weight: 600; }
+
+/* Compare page */
+.compare-grid { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.compare-grid figure { margin: 0; }
+.compare-grid img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.compare-grid img.phone { max-width: 260px; display: block; margin: 0 auto; }
+.compare-grid figcaption { font-weight: 600; margin-top: .25rem; }
+@media (max-width: 640px) { .compare-grid { grid-template-columns: 1fr; } }

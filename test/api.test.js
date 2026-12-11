@@ -304,6 +304,14 @@ describe('pages', () => {
       'copy public/architecture.html to docs/architecture.html after editing');
   });
 
+  test('compare page shows screenshots but never serves the slop pages', async () => {
+    assert.equal((await fetch(`${baseUrl}/compare`)).status, 200);
+    assert.equal((await fetch(`${baseUrl}/compare/slop/dashboard-desktop.png`)).status, 200);
+    assert.equal((await fetch(`${baseUrl}/compare/real/real-dashboard-desktop.png`)).status, 200);
+    assert.notEqual((await fetch(`${baseUrl}/ai-slop/dashboard.html`)).status, 200);
+    assert.notEqual((await fetch(`${baseUrl}/compare/slop/../dashboard.html`)).status, 200);
+  });
+
   test('HitPay return URL redirects to the resident page', async () => {
     const res = await fetch(`${baseUrl}/requests/5`, { redirect: 'manual' });
     assert.equal(res.status, 302);

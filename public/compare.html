@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI slop vs. engineered · Barangay e-Documents</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="/">Barangay San Isidro e-Documents</a>
+    <nav><a href="/architecture">Architecture</a><a href="/login.html">Log in</a></nav>
+  </header>
+  <main id="main">
+    <h1>AI slop vs. engineered version</h1>
+    <p>We asked an AI tool, with one short prompt each, for a resident dashboard and a document request form, and kept the
+      output exactly as it came (<code>ai-slop/</code>). Below it is compared with the version we built and tested.
+      The slop version is never put online; only its screenshots are shown here.</p>
+
+    <section class="card" aria-labelledby="shots-1">
+      <h2 id="shots-1">Main screen: resident dashboard</h2>
+      <div class="compare-grid">
+        <figure><img src="/compare/slop/dashboard-desktop.png" alt="AI slop dashboard on desktop" loading="lazy"><figcaption>AI slop · desktop</figcaption></figure>
+        <figure><img src="/compare/real/real-dashboard-desktop.png" alt="Our resident page on desktop" loading="lazy"><figcaption>Engineered · desktop</figcaption></figure>
+        <figure><img src="/compare/slop/dashboard-mobile1.png" alt="AI slop dashboard on a phone" loading="lazy"><figcaption>AI slop · phone</figcaption></figure>
+        <figure><img src="/compare/real/real-dashboard-phone.png" alt="Our resident page on a phone" loading="lazy" class="phone"><figcaption>Engineered · phone</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="shots-2">
+      <h2 id="shots-2">Feature: document request form and submit</h2>
+      <div class="compare-grid">
+        <figure><img src="/compare/slop/document-request-desktop.png" alt="AI slop request form on desktop" loading="lazy"><figcaption>AI slop · desktop</figcaption></figure>
+        <figure><img src="/compare/real/real-document-request-desktop.png" alt="Our request form after submitting, on desktop" loading="lazy"><figcaption>Engineered · desktop</figcaption></figure>
+        <figure><img src="/compare/slop/document-request-mobile1.png" alt="AI slop request form on a phone" loading="lazy"><figcaption>AI slop · phone</figcaption></figure>
+        <figure><img src="/compare/real/real-document-request-phone.png" alt="Our request form after submitting, on a phone" loading="lazy" class="phone"><figcaption>Engineered · phone</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="table-title">
+      <h2 id="table-title">Comparison</h2>
+      <div class="table-wrap">
+        <table class="compare-table">
+          <thead><tr><th>Aspect</th><th>AI slop</th><th>Engineered</th></tr></thead>
+          <tbody>
+            <tr><td>Code structure</td><td>One 1,200–1,600 line HTML file per screen: markup, CSS and JS mixed; no backend</td><td>Pages, shared <code>common.js</code>, Express routes, middleware and services in separate files</td></tr>
+            <tr><td>Readability</td><td>Long inline handlers (<code>onclick</code>), repeated markup, hard-coded sample rows</td><td>Small named functions, one job each; comments on the rules</td></tr>
+            <tr><td>Validation</td><td>Browser only (<code>required</code>, <code>checkValidity</code>); anyone can skip it</td><td>Checked in the page <em>and</em> again on the server (<code>validateRequest()</code>), with clear messages</td></tr>
+            <tr><td>Error handling</td><td><code>alert()</code> pop-ups; no network errors because nothing is sent</td><td>Loading, error and empty messages on every list; one JSON error handler; timeouts on outside APIs</td></tr>
+            <tr><td>Security</td><td>Fee read from an editable <code>data-price</code> attribute; no login; data in <code>localStorage</code></td><td>Fee from the server, hashed passwords, HttpOnly session cookie, role checks, helmet, signed payment webhook</td></tr>
+            <tr><td>Accessibility</td><td><code>alert()</code> pop-ups block the page; no skip link; no ARIA labels</td><td>Labels on every field, skip link, focus outline, text status badges, keyboard-friendly confirm dialog</td></tr>
+            <tr><td>Responsiveness</td><td>Bootstrap grid works; wide tables only scroll sideways on phones</td><td>Cards and tables turn into stacked cards under 640px; checked on a 390px screen</td></tr>
+            <tr><td>Performance</td><td>Loads Bootstrap CSS and icons from a CDN (two extra downloads)</td><td>One small CSS file, no framework; outside API results are cached</td></tr>
+            <tr><td>Tests</td><td>None; fails 9 of our 10 rule checks (below)</td><td>97 automated tests with <code>node:test</code>, outside APIs and HitPay mocked</td></tr>
+            <tr><td>Documentation</td><td>None</td><td>README sections, Architecture page, comments in code</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="tests-title">
+      <h2 id="tests-title">Same rules, both versions (<code>npm run test:slop</code>)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Rule checked</th><th>AI slop</th><th>Engineered</th></tr></thead>
+          <tbody>
+            <tr><td>Fees match the fee table (clearance ₱100)</td><td>Fail: clearance is ₱50</td><td>Pass</td></tr>
+            <tr><td>Only the three supported documents</td><td>Fail: six documents, three not handled</td><td>Pass</td></tr>
+            <tr><td>Fee computed on the server</td><td>Fail: fee from an HTML attribute</td><td>Pass</td></tr>
+            <tr><td>Queue number resets to 001 each day</td><td>Fail: gave <code>BDR-2026-0002</code> the next day</td><td>Pass</td></tr>
+            <tr><td>Two residents never share a number</td><td>Fail: counter lives in each browser</td><td>Pass</td></tr>
+            <tr><td>Request is saved through an API</td><td>Fail: faked with <code>setTimeout</code></td><td>Pass</td></tr>
+            <tr><td>Status cannot skip steps</td><td>Fail: no status workflow</td><td>Pass</td></tr>
+            <tr><td>Dashboard queue number is real data</td><td>Fail: hard-coded <code>A-025</code></td><td>Pass</td></tr>
+            <tr><td>Errors shown on the page, not <code>alert()</code></td><td>Fail</td><td>Pass</td></tr>
+            <tr><td>User text never put into <code>innerHTML</code></td><td>Pass</td><td>Pass</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">Full output: <code>docs/ai-slop-test-results.txt</code>. Our own suite: <code>npm test</code>.</p>
+    </section>
+  </main>
+</body>
+</html>
