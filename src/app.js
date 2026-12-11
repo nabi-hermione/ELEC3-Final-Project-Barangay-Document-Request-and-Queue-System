@@ -10,6 +10,7 @@ import { requestRoutes } from './routes/requests.js';
 import { paymentRoutes } from './routes/payments.js';
 import { reportRoutes } from './routes/reports.js';
 import { staffRoutes } from './routes/staff.js';
+import { holidayRoutes } from './routes/holidays.js';
 import { createInvoice as hitpayCreateInvoice } from './services/payments.js';
 
 // deps lets the tests pass a mock payment provider and temp folders
@@ -38,6 +39,7 @@ export function createApp(db, deps = {}) {
   }));
   app.use('/api/payments', paymentRoutes(db));
   app.use('/api/reports', reportRoutes(db, { reportDir: deps.reportDir }));
+  app.use('/api/holidays', holidayRoutes({ getHolidays: deps.getHolidays }));
   app.use('/api', staffRoutes(db));
 
   app.use('/api', notFound);

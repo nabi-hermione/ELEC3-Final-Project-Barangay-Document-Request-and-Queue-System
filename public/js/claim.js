@@ -30,8 +30,21 @@ async function load() {
     });
     img.src = `/api/requests/${id}/qr`;
     $('#stub').hidden = false;
+    loadClaimDate();
   } catch (err) {
     setMessage(message, 'error', err.message);
+  }
+}
+
+// Earliest claim day: skips weekends and PH holidays (Nager.Date through our API)
+async function loadClaimDate() {
+  const box = $('#claim-date');
+  try {
+    const { date, skippedHoliday } = await api('GET', '/api/holidays/next-working-day');
+    const nice = new Date(`${date}T00:00:00`).toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' });
+    box.textContent = skippedHoliday ? `${nice} (today is ${skippedHoliday})` : nice;
+  } catch {
+    box.textContent = 'Any weekday the barangay hall is open';
   }
 }
 

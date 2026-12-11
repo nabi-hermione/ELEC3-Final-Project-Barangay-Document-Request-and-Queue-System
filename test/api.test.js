@@ -21,6 +21,8 @@ const createInvoice = mock.fn(async ({ requestId }) => ({
 
 const fetchQrPng = mock.fn(async () => Buffer.from([137, 80, 78, 71]));
 
+const getHolidays = mock.fn(async (year) => [{ date: `${year}-12-25`, name: 'Christmas Day', national: true }]);
+
 // tiny client that keeps the login cookie, like a browser
 function client() {
   let cookie = '';
@@ -63,6 +65,7 @@ before(async () => {
   const app = createApp(db, {
     createInvoice,
     fetchQrPng,
+    getHolidays,
     releaseLogFile: path.join(folder, 'release.jsonl'),
     reportDir: path.join(folder, 'reports'),
   });
@@ -261,6 +264,26 @@ describe('claim stub QR', () => {
     const res = await secretary('GET', `/api/requests/${ready.id}/qr`);
     assert.equal(res.status, 503);
     assert.match(res.data.error, /took too long/);
+  });
+});
+
+describe('holidays API', () => {
+  test('lists holidays and skips Christmas for the claim date', async () => {
+    const call = client();
+    const list = await call('GET', '/api/holidays?year=2026');
+    assert.equal(list.data[0].name, 'Christmas Day');
+    const next = await call('GET', '/api/holidays/next-working-day?date=2026-12-25');
+    assert.deepEqual(next.data, { from: '2026-12-25', date: '2026-12-28', skippedHoliday: 'Christmas Day' });
+  });
+
+  test('bad year gives 400; service down gives 503', async () => {
+    const call = client();
+    assert.equal((await call('GET', '/api/holidays?year=abc')).status, 400);
+    const { HolidayServiceError } = await import('../src/services/holidays.js');
+    getHolidays.mock.mockImplementationOnce(async () => { throw new HolidayServiceError('The holiday service took too long.'); });
+    const down = await call('GET', '/api/holidays?year=2026');
+    assert.equal(down.status, 503);
+    assert.match(down.data.error, /took too long/);
   });
 });
 

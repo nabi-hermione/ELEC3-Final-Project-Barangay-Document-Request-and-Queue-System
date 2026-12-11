@@ -73,6 +73,26 @@ async function loadLog() {
     emptyText: 'No documents released yet.', row: logRow });
 }
 
+async function loadHolidays() {
+  const message = $('#holiday-message');
+  const list = $('#holiday-list');
+  setMessage(message, 'loading', 'Loading holidays...');
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const year = Number(today.slice(0, 4));
+    const [a, b] = await Promise.all([
+      api('GET', `/api/holidays?year=${year}`),
+      api('GET', `/api/holidays?year=${year + 1}`).catch(() => []),
+    ]);
+    const upcoming = [...a, ...b].filter((h) => h.date >= today).slice(0, 5);
+    if (!upcoming.length) return setMessage(message, 'empty', 'No upcoming holidays found.');
+    clearMessage(message);
+    list.innerHTML = upcoming.map((h) => `<li><strong>${esc(h.date)}</strong> · ${esc(h.name)}</li>`).join('');
+  } catch (err) {
+    setMessage(message, 'error', err.message);
+  }
+}
+
 const refreshAll = () => Promise.all([loadQueue(), loadList(), loadReleaseChoices(), loadLog()]);
 
 async function changeStatus(id, status, queueNumber) {
@@ -126,4 +146,4 @@ $('#release-form').addEventListener('submit', async (event) => {
   }
 });
 
-if (await requireUser('secretary')) await refreshAll();
+if (await requireUser('secretary')) await Promise.all([refreshAll(), loadHolidays()]);
