@@ -31,3 +31,22 @@ export async function exportReportCsv(report, outDir) {
   await writeFile(file, lines.join('\n'));
   return file;
 }
+
+// Promise chain (.then/.catch/.finally) for the course topic
+export function generateReportFile(month, requests, outDir, logger = console) {
+  let done = false;
+  return Promise.resolve()
+    .then(() => buildMonthlyReport(month, requests))
+    .then((report) => exportReportCsv(report, outDir))
+    .then((file) => {
+      done = true;
+      return file;
+    })
+    .catch((err) => {
+      logger.error(`Report failed: ${err.message}`);
+      throw err;
+    })
+    .finally(() => {
+      logger.log(`Report for ${month} finished (success: ${done})`);
+    });
+}

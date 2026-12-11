@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
-import { buildMonthlyReport, exportReportCsv } from '../src/services/report.js';
+import { buildMonthlyReport, exportReportCsv, generateReportFile } from '../src/services/report.js';
 import { writeReleaseLog } from '../src/services/release.js';
 
 const data = [
@@ -42,4 +42,15 @@ test('writeReleaseLog: missing receiver gives an error', (t, done) => {
     assert.match(err.message, /receiver/);
     done();
   });
+});
+
+const quiet = { log() {}, error() {} };
+
+test('generateReportFile: resolves with CSV path', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-'));
+  const file = await generateReportFile('2026-12', data, dir, quiet);
+  assert.ok(file.endsWith('report-2026-12.csv'));
+});
+test('generateReportFile: rejects on bad month', async () => {
+  await assert.rejects(generateReportFile('bad', data, os.tmpdir(), quiet), /YYYY-MM/);
 });
