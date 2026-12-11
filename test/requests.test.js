@@ -33,3 +33,20 @@ test('canTransition: released to ready is not allowed', () => {
 test('canTransition: unknown status is not allowed (boundary)', () => {
   assert.equal(canTransition('x', 'ready'), false);
 });
+test('validateRequest: inherited document type is rejected (boundary)', () => {
+  assert.throws(
+    () => validateRequest({ ...good, docType: 'toString' }),
+    /Unknown document type/
+  );
+});
+
+test('computeFee: inherited document type is rejected (boundary)', () => {
+  assert.throws(() => computeFee('toString'), /Unknown document type/);
+});
+
+test('validateRequest: purpose shorter than 5 characters is rejected (boundary)', () => {
+  assert.throws(
+    () => validateRequest({ ...good, purpose: 'Loan' }),
+    /at least 5 characters/
+  );
+});

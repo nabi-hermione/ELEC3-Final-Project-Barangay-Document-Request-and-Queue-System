@@ -45,3 +45,51 @@ test('parseWebhook: completed moves request to ready', () => {
 test('parseWebhook: failed stays for_payment', () => {
   assert.equal(parseWebhook({ ...fields, status: 'failed' }).nextStatus, 'for_payment');
 });
+
+test('parseWebhook: unknown status stays for_payment (boundary)', () => {
+  const result = parseWebhook({ ...fields, status: 'unknown' });
+
+  assert.equal(result.nextStatus, 'for_payment');
+  assert.equal(result.paymentStatus, 'unknown');
+});
+test('createInvoice: missing requestId is rejected (boundary)', async () => {
+  const f = okFetch();
+
+  await assert.rejects(
+    createInvoice({ amount: 100, docType: 'clearance' }, f),
+    /requestId is required/
+  );
+
+  assert.equal(f.mock.callCount(), 0);
+});
+
+test('createInvoice: negative amount is rejected (boundary)', async () => {
+  const f = okFetch();
+
+  await assert.rejects(
+    createInvoice({ requestId: 'r1', amount: -100 }, f),
+    /Free documents/
+  );
+
+  assert.equal(f.mock.callCount(), 0);
+});
+
+test('signFields: generates a SHA-256 HMAC signature (positive)', () => {
+  const signature = signFields(fields, 'salt123');
+
+  assert.match(signature, /^[a-f0-9]{64}$/);
+});
+
+test('signFields: ignores object key order (boundary)', () => {
+  const first = signFields({ payment_id: 'pay_1', amount: '100.00' }, 'salt123');
+  const second = signFields({ amount: '100.00', payment_id: 'pay_1' }, 'salt123');
+
+  assert.equal(first, second);
+});
+
+test('signFields: ignores existing hmac field (boundary)', () => {
+  const first = signFields(fields, 'salt123');
+  const second = signFields({ ...fields, hmac: 'existing-signature' }, 'salt123');
+
+  assert.equal(first, second);
+});

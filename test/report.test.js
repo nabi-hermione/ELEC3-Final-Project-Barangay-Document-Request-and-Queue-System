@@ -54,3 +54,75 @@ test('generateReportFile: resolves with CSV path', async () => {
 test('generateReportFile: rejects on bad month', async () => {
   await assert.rejects(generateReportFile('bad', data, os.tmpdir(), quiet), /YYYY-MM/);
 });
+test('buildMonthlyReport: omitted requests defaults to zero (boundary)', () => {
+  const result = buildMonthlyReport('2026-12');
+
+  assert.equal(result.total, 0);
+  assert.equal(result.totalFees, 0);
+  assert.deepEqual(result.byType, {});
+  assert.deepEqual(result.byStatus, {});
+});
+
+test('writeReleaseLog: saves entry successfully', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-'));
+  const file = path.join(dir, 'release.log');
+
+  const row = await new Promise((resolve, reject) => {
+    writeReleaseLog(
+      file,
+      { requestId: 'r1', releasedBy: 'sec1', receiver: 'Juan Dela Cruz' },
+      (err, result) => err ? reject(err) : resolve(result)
+    );
+  });
+
+  assert.equal(row.requestId, 'r1');
+  assert.equal(row.receiver, 'Juan Dela Cruz');
+  assert.ok(fs.existsSync(file));
+});
+
+test('writeReleaseLog: returns error when log directory is missing', async () => {
+  const dir = path.join(os.tmpdir(), 'missing-release-folder', 'nested');
+  const file = path.join(dir, 'release.log');
+
+  const error = await new Promise((resolve) => {
+    writeReleaseLog(
+      file,
+      { requestId: 'r1', releasedBy: 'sec1', receiver: 'Juan Dela Cruz' },
+      (err) => resolve(err)
+    );
+  });
+
+  assert.ok(error instanceof Error);
+});
+
+test('exportReportCsv: empty report creates CSV with headers and zero fees (boundary)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empty-rep-'));
+  const report = buildMonthlyReport('2027-01', []);
+
+  const file = await exportReportCsv(report, dir);
+  const content = fs.readFileSync(file, 'utf8');
+
+  assert.match(content, /category,key,count/);
+  assert.match(content, /fees,total,0/);
+});
+
+test('generateReportFile: empty requests still generate a report (boundary)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empty-gen-'));
+
+  const file = await generateReportFile('2027-01', [], dir, quiet);
+
+  assert.ok(fs.existsSync(file));
+  assert.ok(file.endsWith('report-2027-01.csv'));
+});
+
+test('writeReleaseLog: empty requestId is rejected (boundary)', (t, done) => {
+  writeReleaseLog(
+    'unused.log',
+    { requestId: '', releasedBy: 'sec1', receiver: 'Juan Dela Cruz' },
+    (err) => {
+      assert.ok(err instanceof Error);
+      assert.match(err.message, /requestId/);
+      done();
+    }
+  );
+});
