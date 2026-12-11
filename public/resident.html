@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My requests · Barangay e-Documents</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="/resident.html">Barangay San Isidro e-Documents</a>
+    <nav><span id="who"></span><button id="logout" class="secondary" type="button">Log out</button></nav>
+  </header>
+  <main id="main">
+    <h1>Resident</h1>
+    <div id="page-message" class="message" aria-live="polite"></div>
+
+    <div class="grid">
+      <section class="card" aria-labelledby="queue-title">
+        <h2 id="queue-title">My queue number today</h2>
+        <div id="queue-message" class="message" aria-live="polite"></div>
+        <p id="queue-number" class="queue-number"></p>
+        <p id="queue-detail" class="hint"></p>
+      </section>
+
+      <section class="card" aria-labelledby="form-title">
+        <h2 id="form-title">Request a document</h2>
+        <form id="request-form" novalidate>
+          <input type="hidden" id="edit-id">
+          <label for="docType">Document</label>
+          <select id="docType" required>
+            <option value="clearance">Barangay Clearance (₱100)</option>
+            <option value="residency">Certificate of Residency (₱50)</option>
+            <option value="indigency">Certificate of Indigency (Free)</option>
+          </select>
+          <label for="fullName">Full name</label>
+          <input id="fullName" autocomplete="name" required>
+          <label for="address">Address</label>
+          <input id="address" autocomplete="street-address" required>
+          <label for="purpose">Purpose</label>
+          <input id="purpose" required minlength="5" aria-describedby="purpose-hint">
+          <p id="purpose-hint" class="hint">At least 5 characters, e.g. "Employment requirement".</p>
+          <div id="form-message" class="message" aria-live="polite"></div>
+          <div class="actions">
+            <button type="submit" id="submit-button">Submit request</button>
+            <button type="button" id="cancel-edit" class="secondary" hidden>Cancel edit</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="list-title">
+      <h2 id="list-title">My requests</h2>
+      <p class="test-banner">Payments are in TEST/DEMO mode (HitPay sandbox). No real money is charged.</p>
+      <div id="list-message" class="message" aria-live="polite"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Queue no.</th><th>Document</th><th>Fee</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="request-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/js/resident.js"></script>
+</body>
+</html>

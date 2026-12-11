@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Captain · Barangay e-Documents</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="/captain.html">Barangay San Isidro e-Documents</a>
+    <nav><span id="who"></span><button id="logout" class="secondary" type="button">Log out</button></nav>
+  </header>
+  <main id="main">
+    <h1>Captain</h1>
+
+    <section class="card" aria-labelledby="report-title">
+      <h2 id="report-title">Monthly report</h2>
+      <form id="month-form" class="actions" novalidate>
+        <div>
+          <label for="month">Month</label>
+          <input id="month" type="month" required>
+        </div>
+        <div class="actions"><button type="submit">Show report</button><a id="csv" class="button secondary" href="#" download>Download CSV</a></div>
+      </form>
+      <div id="report-message" class="message" aria-live="polite"></div>
+      <div id="report" hidden>
+        <div class="stats">
+          <div class="stat"><span>Total requests</span><strong id="total"></strong></div>
+          <div class="stat"><span>Fees collected (test)</span><strong id="fees"></strong></div>
+        </div>
+        <div class="grid">
+          <div><h3>By document</h3><div class="table-wrap"><table><thead><tr><th>Document</th><th>Count</th></tr></thead><tbody id="by-type"></tbody></table></div></div>
+          <div><h3>By status</h3><div class="table-wrap"><table><thead><tr><th>Status</th><th>Count</th></tr></thead><tbody id="by-status"></tbody></table></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="staff-title">
+      <h2 id="staff-title">Staff overview</h2>
+      <div id="staff-message" class="message" aria-live="polite"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Documents released</th></tr></thead>
+          <tbody id="staff-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/js/captain.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register · Barangay e-Documents</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">Barangay San Isidro e-Documents</a>
+    <nav><a href="/login.html">Log in</a></nav>
+  </header>
+  <main>
+    <section class="card narrow">
+      <h1>Create a resident account</h1>
+      <form id="register-form" novalidate>
+        <label for="name">Full name</label>
+        <input id="name" name="name" autocomplete="name" required minlength="2">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="password-hint">
+        <p id="password-hint" class="hint">At least 8 characters.</p>
+        <div id="message" class="message" aria-live="polite"></div>
+        <div class="actions"><button type="submit">Register</button></div>
+      </form>
+      <p class="hint">Already registered? <a href="/login.html">Log in</a>.</p>
+    </section>
+  </main>
+  <script type="module" src="/js/register.js"></script>
+</body>
+</html>

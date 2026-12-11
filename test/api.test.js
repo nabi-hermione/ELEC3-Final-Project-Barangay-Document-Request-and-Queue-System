@@ -19,6 +19,10 @@ const createInvoice = mock.fn(async ({ requestId }) => ({
   invoiceId: `inv-${requestId}`, checkoutUrl: 'https://sandbox.example/checkout', status: 'pending',
 }));
 
+const fetchQrPng = mock.fn(async () => Buffer.from([137, 80, 78, 71]));
+
+const getHolidays = mock.fn(async (year) => [{ date: `${year}-12-25`, name: 'Christmas Day', national: true }]);
+
 // tiny client that keeps the login cookie, like a browser
 function client() {
   let cookie = '';
@@ -36,6 +40,15 @@ function client() {
   };
 }
 
+async function cookieFor(role) {
+  const res = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: `${role}1@example.com`, password: TEST_PASSWORDS[role] }),
+  });
+  return res.headers.get('set-cookie').split(';')[0];
+}
+
 async function loginAs(role) {
   const call = client();
   const res = await call('POST', '/api/auth/login', { email: `${role}1@example.com`, password: TEST_PASSWORDS[role] });
@@ -51,6 +64,8 @@ before(async () => {
   process.env.HITPAY_API_KEY = 'test-key';
   const app = createApp(db, {
     createInvoice,
+    fetchQrPng,
+    getHolidays,
     releaseLogFile: path.join(folder, 'release.jsonl'),
     reportDir: path.join(folder, 'reports'),
   });
@@ -226,6 +241,81 @@ describe('payments (HitPay mocked)', () => {
     const after = (await resident('GET', `/api/requests/${created.id}`)).data;
     assert.equal(after.status, 'ready');
     assert.equal(after.payment.reference, 'PAY-123');
+  });
+});
+
+describe('claim stub QR', () => {
+  test('ready request gives a PNG; submitted request is refused', async () => {
+    const resident = await loginAs('resident');
+    const mine = (await resident('GET', '/api/requests')).data;
+    const ready = mine.find((r) => r.status === 'ready' || r.status === 'released');
+    const res = await fetch(`${baseUrl}/api/requests/${ready.id}/qr`, { headers: { Cookie: await cookieFor('resident') } });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/png');
+    const created = (await resident('POST', '/api/requests', goodRequest)).data;
+    assert.equal((await resident('GET', `/api/requests/${created.id}/qr`)).status, 409);
+  });
+
+  test('QR service down gives 503 with a message', async () => {
+    const { QrServiceError } = await import('../src/services/qr.js');
+    fetchQrPng.mock.mockImplementationOnce(async () => { throw new QrServiceError('The QR service took too long.'); });
+    const secretary = await loginAs('secretary');
+    const ready = (await secretary('GET', '/api/requests?status=ready')).data[0];
+    const res = await secretary('GET', `/api/requests/${ready.id}/qr`);
+    assert.equal(res.status, 503);
+    assert.match(res.data.error, /took too long/);
+  });
+});
+
+describe('holidays API', () => {
+  test('lists holidays and skips Christmas for the claim date', async () => {
+    const call = client();
+    const list = await call('GET', '/api/holidays?year=2026');
+    assert.equal(list.data[0].name, 'Christmas Day');
+    const next = await call('GET', '/api/holidays/next-working-day?date=2026-12-25');
+    assert.deepEqual(next.data, { from: '2026-12-25', date: '2026-12-28', skippedHoliday: 'Christmas Day' });
+  });
+
+  test('bad year gives 400; service down gives 503', async () => {
+    const call = client();
+    assert.equal((await call('GET', '/api/holidays?year=abc')).status, 400);
+    const { HolidayServiceError } = await import('../src/services/holidays.js');
+    getHolidays.mock.mockImplementationOnce(async () => { throw new HolidayServiceError('The holiday service took too long.'); });
+    const down = await call('GET', '/api/holidays?year=2026');
+    assert.equal(down.status, 503);
+    assert.match(down.data.error, /took too long/);
+  });
+});
+
+describe('pages', () => {
+  test('static pages are served', async () => {
+    for (const page of ['/', '/login.html', '/register.html', '/resident.html', '/secretary.html', '/captain.html', '/claim.html']) {
+      assert.equal((await fetch(baseUrl + page)).status, 200, page);
+    }
+  });
+
+  test('architecture page is at /architecture and docs/architecture.html is the same file', async () => {
+    const res = await fetch(`${baseUrl}/architecture`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /Status legend/);
+    const { readFileSync } = await import('node:fs');
+    assert.equal(readFileSync('docs/architecture.html', 'utf8'), readFileSync('public/architecture.html', 'utf8'),
+      'copy public/architecture.html to docs/architecture.html after editing');
+  });
+
+  test('compare page shows screenshots but never serves the slop pages', async () => {
+    assert.equal((await fetch(`${baseUrl}/compare`)).status, 200);
+    assert.equal((await fetch(`${baseUrl}/compare/slop/dashboard-desktop.png`)).status, 200);
+    assert.equal((await fetch(`${baseUrl}/compare/real/real-dashboard-desktop.png`)).status, 200);
+    assert.notEqual((await fetch(`${baseUrl}/ai-slop/dashboard.html`)).status, 200);
+    assert.notEqual((await fetch(`${baseUrl}/compare/slop/../dashboard.html`)).status, 200);
+  });
+
+  test('HitPay return URL redirects to the resident page', async () => {
+    const res = await fetch(`${baseUrl}/requests/5`, { redirect: 'manual' });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), '/resident.html?paid=5');
   });
 });
 
