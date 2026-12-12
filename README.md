@@ -2,6 +2,14 @@
 
 A web system where residents request barangay documents online, pay fees in test mode, get a daily queue number, and track their request until the document is released.
 
+> ELEC3 Final Project · Case Study CS-01. All names and records are fake. Payments run in HitPay sandbox mode, so no real money is charged.
+
+---
+
+## Title and Live Link
+
+**Barangay Document Request and Queue System**
+
 - **Live URL:** https://barangay-document-request-and-queueing.onrender.com
 - **Architecture page:** `/architecture` on the live site, or open [docs/architecture.html](docs/architecture.html)
 - **AI slop comparison page:** `/compare` on the live site
@@ -9,6 +17,8 @@ A web system where residents request barangay documents online, pay fees in test
 Residents submit requests for a **Barangay Clearance**, **Certificate of Residency** or **Certificate of Indigency**, receive a daily queue number, pay the fee online (test mode), and follow the status of their request until it is released. The project is built with **Node.js and Express**, stores records in **SQLite**, and is deployed on **Render**.
 
 ---
+
+## Problem and Users
 
 ### Problem Statement
 
@@ -46,9 +56,10 @@ This project gives residents an online request process and gives staff one place
 | 3 | **Daily queue number** like `2026-12-11-007`, resetting every day; secretary sees today's queue | Resident and Secretary pages |
 | 4 | **Release log** (who released, when, document, receiver) and **monthly report** with CSV and PDF download | Secretary and Captain pages |
 | 5 | **Online payment (test mode)** through HitPay sandbox; free documents skip payment | Resident page |
-| 6 | **Claim stub with QR code** (goQR) and the earliest claim date, skipping weekends and holidays (Nager.Date) | Claim stub page |
-| 7 | **Login and register** with clear error messages; residents pick their address (PSGC) when they register, and it fills in every request; each role only sees its own pages | All pages |
-| 8 | **Staff overview** for the captain | Captain page |
+| 6 | **"Ready for release" email** to the resident (Resend), sent when the secretary marks the request ready or the test payment is confirmed | Resident's inbox |
+| 7 | **Claim stub with QR code** (goQR) and the earliest claim date, skipping weekends and holidays (Nager.Date) | Claim stub page |
+| 8 | **Login and register** with clear error messages; residents pick their address (PSGC) when they register, and it fills in every request; each role only sees its own pages | All pages |
+| 9 | **Staff overview** for the captain | Captain page |
 
 Every page shows a loading message, an error message and an empty message ("No requests yet."). Pages work on a phone, in light and dark mode, and with the keyboard.
 
@@ -115,7 +126,7 @@ flowchart TB
 | Presentation | HTML pages and `public/js/` (one script per page, shared `common.js`) |
 | API | Express routes in `src/routes/` that return JSON |
 | Middleware | helmet, cors, `express.json`, `express.static`, logger, sessions and role checks, error handler |
-| Services | Business rules in `src/services/`: validation, fees, status workflow, queue numbers, payments, release log, reports, QR, holidays, PSGC addresses, passwords |
+| Services | Business rules in `src/services/`: validation, fees, status workflow, queue numbers, payments, release log, reports, QR, holidays, PSGC addresses, ready email, passwords |
 | Data | SQLite tables in `src/db/index.js`, plus the release log file and CSV reports in `data/`; PDF reports are made in memory and sent as a download |
 
 ---
@@ -176,6 +187,7 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message" }`.
 |---|---|---|---|---|---|
 | goQR | https://goqr.me/api/ | QR code on the claim stub | No | Live | `src/services/qr.js` → `GET /api/requests/:id/qr` |
 | Nager.Date (v4) | https://nagerholidays.com/api | Skip Philippine holidays when showing the claim date; upcoming holidays on the secretary page | No | Live | `src/services/holidays.js` → `GET /api/holidays` |
+| Resend | https://resend.com/docs | "Ready for release" email to the resident (free plan: 100 emails a day) | Yes (`RESEND_API_KEY`) | Live | `src/services/email.js` → sent when a request becomes ready (secretary button or paid HitPay webhook) |
 | PSGC | https://psgc.gitlab.io/api/ | Province, city or municipality, and barangay picker on the request form | No | Live | `src/services/psgc.js` → `GET /api/psgc/provinces`, `/api/psgc/provinces/:code/cities`, `/api/psgc/cities/:code/barangays` |
 
 How each service is written: built-in `fetch`, `AbortSignal.timeout(5000)`, a `response.ok` check and a separate message for rate limits (429), all inside `try...catch`. Results are cached (QR per claim stub, holidays per year, PSGC lists per place). The browser only calls our own `/api` routes. When a service is down, the page shows a friendly message and the system keeps working.
@@ -235,6 +247,8 @@ Then open http://localhost:3000 (always through the server, not by double-clicki
 | `DB_PATH` | SQLite file (optional) | `data/barangay.db` |
 | `HOLIDAYS_API_URL` | Nager.Date v4 base URL (optional) | `https://nagerholidays.com/api/v4/Holidays` |
 | `PSGC_API_URL` | PSGC base URL (optional) | `https://psgc.gitlab.io/api` |
+| `RESEND_API_KEY` | Resend API key for the "ready for release" email (without it, no email is sent) | from Resend: API Keys |
+| `EMAIL_FROM` | Sender (optional). Default `onboarding@resend.dev`, which only sends to the Resend account owner's email. Use an address on your own domain to email anyone | `Barangay San Isidro <onboarding@resend.dev>` |
 | `NODE_ENV` | Set to `production` on Render (turns on HTTPS-only headers and secure cookies) | `production` |
 
 Real values go in `.env` only. It is listed in `.gitignore`, so it is never committed.
@@ -283,14 +297,15 @@ Save the output (PowerShell, keeps the file readable on GitHub):
 npm test | Out-File -Encoding utf8 docs/test-results.txt
 ```
 
-What the tests cover (121 tests, all passing):
+What the tests cover (133 tests, all passing):
 
 - `test/requests.test.js`: `validateRequest()`, `computeFee()` and `canTransition()`, each with a positive, negative and boundary case.
 - `test/queue.test.js`: `nextQueueNumber()`, including the first number of a new day resetting to 001.
 - `test/report.test.js`: `buildMonthlyReport()` (including an empty month), `exportReportCsv()`, `generateReportFile()` and `buildReportPdf()` (one-page PDF, empty month, missing report), with resolved and rejected Promise tests; `writeReleaseLog()` error callback.
 - `test/payments.test.js`: `createInvoice()` with HitPay **mocked** using `mock.fn()`, webhook signature checks, and webhook parsing.
-- `test/api.test.js`: every API route through a real HTTP server: register and login errors (including a missing or too-long address), role checks, status workflow, release log, payments with HitPay mocked, webhook signature, reports, CSV, PDF, holidays, PSGC address lists, QR, pages.
+- `test/api.test.js`: every API route through a real HTTP server: register and login errors (including a missing or too-long address), role checks, status workflow, release log, payments with HitPay mocked, webhook signature, reports, CSV, PDF, holidays, PSGC address lists, the ready email (mocked, failure never blocks the status), QR, pages.
 - `test/db.test.js`: an old database gets the new `address` column without losing accounts; seeded requests use the account address.
+- `test/email.test.js`: Resend email service with `fetch` mocked: success, no key set, timeout, network down, bad key, rate limit, recipient other than the account owner (403), HTML escaping; `notifyReady()` never throws.
 - `test/psgc.test.js`: PSGC service with `fetch` mocked: provinces (Metro Manila first), cities, barangays, cache, timeout, 404, 429, bad data, 9-digit code check; `buildAddress()` for the picker.
 - `test/external.test.js`: goQR and Nager.Date services with `fetch` mocked: success, non-200, timeout, rate limit, cache; `nextWorkingDay()` across weekends, Christmas and New Year.
 
@@ -330,7 +345,7 @@ We asked an AI tool, with one short prompt each, for a resident dashboard and a 
 | Accessibility | `alert()` pop-ups block the page; no skip link; no ARIA labels | Labels on every field, skip link, focus outline, text status badges, keyboard-friendly dialog |
 | Responsiveness | Bootstrap grid; wide tables only scroll sideways on phones | Tables become stacked cards under 640px; checked on a 390px screen |
 | Performance | Bootstrap CSS and icons from a CDN | One small CSS file; outside API results cached |
-| Tests | None | 121 automated tests |
+| Tests | None | 133 automated tests |
 | Documentation | None | This README, Architecture page, comments |
 
 **Same rules on both versions** (`npm run test:slop`, saved in [docs/ai-slop-test-results.txt](docs/ai-slop-test-results.txt)): the slop version **fails 9 of 10** checks: wrong clearance fee (₱50), six document types instead of three, fee taken from the browser, queue number not resetting per day, duplicate numbers across browsers, submit faked with `setTimeout`, no status workflow, hard-coded dashboard queue number, and `alert()` for errors. It passes one: user text is not put into `innerHTML`.

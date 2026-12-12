@@ -8,6 +8,7 @@ import { writeReleaseLog } from '../services/release.js';
 import { claimStubText, fetchQrPng as goQrFetch, QrServiceError } from '../services/qr.js';
 import { requireLogin, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errors.js';
+import { notifyReady, sendReadyEmail as resendSend } from '../services/email.js';
 
 const STAFF = ['secretary', 'captain'];
 const RELEASE_LOG_FILE = path.join('data', 'release-log.jsonl');
@@ -29,7 +30,9 @@ export function toRequest(row) {
   };
 }
 
-export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, releaseLogFile = RELEASE_LOG_FILE }) {
+export function requestRoutes(db, {
+  createInvoice, fetchQrPng = goQrFetch, releaseLogFile = RELEASE_LOG_FILE, sendReadyEmail = resendSend,
+}) {
   const router = Router();
   const saveReleaseLog = promisify(writeReleaseLog);   // callback API -> Promise
 
@@ -195,6 +198,8 @@ export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, relea
     } else {
       db.prepare('UPDATE requests SET status = ?, updated_at = ? WHERE id = ?').run(next, now, row.id);
     }
+    // email the resident in the background; a slow or failed email never delays or undoes the status change
+    if (next === 'ready') notifyReady(db, row.id, sendReadyEmail);
     res.json(toRequest(findRequest(row.id)));
   });
 
