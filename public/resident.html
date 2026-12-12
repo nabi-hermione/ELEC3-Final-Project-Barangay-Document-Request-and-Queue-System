@@ -45,8 +45,41 @@
           </select>
           <label for="fullName">Full name</label>
           <input id="fullName" autocomplete="name" required>
-          <label for="address">Address</label>
-          <input id="address" autocomplete="street-address" required>
+          <fieldset class="address-picker" id="address-picker">
+            <legend>Address</legend>
+            <label for="address">Full address</label>
+            <input id="address" autocomplete="street-address" required aria-describedby="address-hint">
+            <p id="address-hint" class="hint">Filled in from your account. You can still edit it.</p>
+            <details class="change-address">
+              <summary>Moved? Pick a new address from the list</summary>
+              <p class="hint">From PSGC, the official list of Philippine places.</p>
+              <div class="picker-grid">
+                <div>
+                  <label for="province">Province</label>
+                  <select id="province" disabled>
+                    <option value="">Loading provinces...</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="city">City / Municipality</label>
+                  <select id="city" disabled>
+                    <option value="">Pick a province</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="barangay">Barangay</label>
+                  <select id="barangay" disabled>
+                    <option value="">Pick a city</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="street">House no. and street</label>
+                  <input id="street" autocomplete="address-line1" placeholder="e.g. 12 Rizal St.">
+                </div>
+              </div>
+              <div id="psgc-message" class="message" aria-live="polite"></div>
+            </details>
+          </fieldset>
           <label for="purpose">Purpose</label>
           <input id="purpose" required minlength="5" aria-describedby="purpose-hint">
           <p id="purpose-hint" class="hint">At least 5 characters, e.g. "Employment requirement".</p>

@@ -166,8 +166,8 @@
     <section class="layer" role="listitem">
       <h3><span class="num">3</span> Frontend (<code>public/</code>)</h3>
       <div class="boxes">
-        <div class="box"><strong>Login and register <span class="s live">Live</span></strong><small><code>login.html</code>, <code>register.html</code></small></div>
-        <div class="box"><strong>Resident pages <span class="s live">Live</span></strong><small><code>resident.html</code>, <code>claim.html</code> (QR + claim date)</small></div>
+        <div class="box"><strong>Login and register <span class="s live">Live</span></strong><small><code>login.html</code>, <code>register.html</code> (with PSGC address picker)</small></div>
+        <div class="box"><strong>Resident pages <span class="s live">Live</span></strong><small><code>resident.html</code> (request form with PSGC address picker), <code>claim.html</code> (QR + claim date)</small></div>
         <div class="box"><strong>Secretary page <span class="s live">Live</span></strong><small><code>secretary.html</code> (queue, release, holidays)</small></div>
         <div class="box"><strong>Captain page <span class="s live">Live</span></strong><small><code>captain.html</code> (report, CSV, PDF, staff)</small></div>
         <div class="box"><strong>Shared code <span class="s live">Live</span></strong><small><code>js/common.js</code>: fetch wrapper, loading/error/empty messages, confirm dialog</small></div>
@@ -180,8 +180,8 @@
       <div class="boxes">
         <div class="box"><strong>Express app <span class="s live">Live</span></strong><small><code>app.js</code>, <code>server.js</code></small></div>
         <div class="box"><strong>Middleware <span class="s live">Live</span></strong><small>helmet, cors, <code>express.json</code>, logger, sessions + role checks, error handler</small></div>
-        <div class="box"><strong>Routes and controllers <span class="s live">Live</span></strong><small><code>routes/</code>: auth, requests, payments, reports, staff, holidays</small></div>
-        <div class="box"><strong>Services <span class="s live">Live</span></strong><small>requests (rules, fees), queue, release, report, reportPdf (pdfkit), payments, qr, holidays, auth</small></div>
+        <div class="box"><strong>Routes and controllers <span class="s live">Live</span></strong><small><code>routes/</code>: auth, requests, payments, reports, staff, holidays, psgc</small></div>
+        <div class="box"><strong>Services <span class="s live">Live</span></strong><small>requests (rules, fees), queue, release, report, reportPdf (pdfkit), payments, qr, holidays, psgc, auth</small></div>
       </div>
     </section>
     <div class="arrow">SQL queries (<code>node:sqlite</code>) · file writes (<code>fs</code>)</div>
@@ -189,7 +189,7 @@
     <section class="layer" role="listitem">
       <h3><span class="num">5</span> Data</h3>
       <div class="boxes">
-        <div class="box"><strong>users <span class="s live">Live</span></strong><small>name, email, scrypt password hash, role</small></div>
+        <div class="box"><strong>users <span class="s live">Live</span></strong><small>name, email, scrypt password hash, role, address (residents)</small></div>
         <div class="box"><strong>requests <span class="s live">Live</span></strong><small>document, purpose, fee, status, queue number</small></div>
         <div class="box"><strong>payments <span class="s live">Live</span></strong><small>HitPay invoice, amount, status, reference number</small></div>
         <div class="box"><strong>release_log <span class="s live">Live</span></strong><small>who received it, who released it, when</small></div>
@@ -201,10 +201,10 @@
     <section class="layer" role="listitem">
       <h3><span class="num">6</span> External APIs and payment provider</h3>
       <div class="boxes">
-        <div class="box"><strong>HitPay sandbox <span class="s simulated">Simulated</span></strong><small>Test payments. <span class="s inactive">Inactive</span> until <code>HITPAY_API_KEY</code> is in <code>.env</code></small></div>
+        <div class="box"><strong>HitPay sandbox <span class="s simulated">Simulated</span></strong><small>Test payments with the sandbox key (<code>HITPAY_API_KEY</code>, <code>HITPAY_SALT</code> in <code>.env</code> and on Render). No real money is charged</small></div>
         <div class="box"><strong>goQR <span class="s live">Live</span></strong><small>Claim stub QR image, no key, cached</small></div>
         <div class="box"><strong>Nager.Date v4 <span class="s live">Live</span></strong><small>PH holidays for the claim date, no key, cached per year</small></div>
-        <div class="box"><strong>PSGC <span class="s planned">Planned</span></strong><small>Province / city / barangay address picker</small></div>
+        <div class="box"><strong>PSGC <span class="s live">Live</span></strong><small>Province, city and barangay picker on the request form, no key, cached per place</small></div>
         <div class="box"><strong>Resend or Brevo <span class="s planned">Planned</span></strong><small>"Ready for release" email</small></div>
       </div>
     </section>
@@ -258,9 +258,8 @@
 
   <h2>Not built yet</h2>
   <div class="card note">
-    <p>The PSGC address picker and the "ready for release" email are
-    <span class="s planned">Planned</span>. HitPay is <span class="s simulated">Simulated</span> only (sandbox) and needs the sandbox key in
-    <code>.env</code>. Sessions are kept in memory, so everyone is logged out when the server restarts.</p>
+    <p>The "ready for release" email is
+    <span class="s planned">Planned</span>. HitPay is <span class="s simulated">Simulated</span> only: it runs on the sandbox key, so no real money moves. Sessions are kept in memory, so everyone is logged out when the server restarts.</p>
   </div>
 
   <h2>Routes at a glance</h2>
@@ -278,6 +277,7 @@
         <tr><td>POST</td><td><code>/api/payments/webhook</code></td><td>HitPay (signature checked)</td></tr>
         <tr><td>GET</td><td><code>/api/reports/:month</code>, <code>/api/reports/:month/csv</code>, <code>/api/reports/:month/pdf</code>, <code>/api/staff</code>, <code>/api/residents/recent</code></td><td>Captain</td></tr>
         <tr><td>GET</td><td><code>/api/holidays?year=</code>, <code>/api/holidays/next-working-day</code></td><td>Anyone</td></tr>
+        <tr><td>GET</td><td><code>/api/psgc/provinces</code>, <code>/api/psgc/provinces/:code/cities</code>, <code>/api/psgc/cities/:code/barangays</code></td><td>Anyone</td></tr>
         <tr><td>GET</td><td><code>/api/health</code> (server status check, answers <code>{"status":"ok"}</code>)</td><td>Anyone</td></tr>
       </tbody>
     </table>

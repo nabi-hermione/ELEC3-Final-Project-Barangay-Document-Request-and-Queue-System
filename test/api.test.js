@@ -21,6 +21,15 @@ const createInvoice = mock.fn(async ({ requestId }) => ({
 
 const fetchQrPng = mock.fn(async () => Buffer.from([137, 80, 78, 71]));
 
+// fake PSGC: answers by URL like the real files
+const psgcFetch = mock.fn(async (url) => {
+  const data = url.endsWith('/provinces.json') ? [{ code: '012800000', name: 'Ilocos Norte' }]
+    : url.includes('/provinces/012800000/') ? [{ code: '012801000', name: 'Adams' }]
+      : url.includes('/cities-municipalities/012801000/') ? [{ code: '012801001', name: 'Adams (Pob.)' }]
+        : null;
+  return data ? Response.json(data) : new Response('Not found', { status: 404 });
+});
+
 const getHolidays = mock.fn(async (year) => [{ date: `${year}-12-25`, name: 'Christmas Day', national: true }]);
 
 // tiny client that keeps the login cookie, like a browser
@@ -66,6 +75,7 @@ before(async () => {
     createInvoice,
     fetchQrPng,
     getHolidays,
+    psgcFetch,
     releaseLogFile: path.join(folder, 'release.jsonl'),
     reportDir: path.join(folder, 'reports'),
   });
@@ -85,9 +95,29 @@ beforeEach(() => {
 
 describe('auth', () => {
   test('register a new resident (positive)', async () => {
-    const res = await client()('POST', '/api/auth/register', { name: 'Ana Reyes', email: 'ana@example.com', password: 'longpassword' });
+    const call = client();
+    const res = await call('POST', '/api/auth/register', {
+      name: 'Ana Reyes', email: 'ana@example.com', password: 'longpassword',
+      address: '12 Rizal St., Barangay Adams (Pob.), Adams, Ilocos Norte',
+    });
     assert.equal(res.status, 201);
     assert.equal(res.data.role, 'resident');
+    // the address is saved on the account, so the request form can fill it in
+    const me = await call('GET', '/api/auth/me');
+    assert.equal(me.data.address, '12 Rizal St., Barangay Adams (Pob.), Adams, Ilocos Norte');
+  });
+
+  test('register without an address, or with a very long one, is rejected (negative, boundary)', async () => {
+    const none = await client()('POST', '/api/auth/register', { name: 'No Address', email: 'noaddr@example.com', password: 'longpassword' });
+    assert.equal(none.status, 400);
+    assert.match(none.data.error, /Enter your address/);
+    const blank = await client()('POST', '/api/auth/register', { name: 'Blank', email: 'blank@example.com', password: 'longpassword', address: '    ' });
+    assert.equal(blank.status, 400);
+    const long = await client()('POST', '/api/auth/register', { name: 'Long', email: 'long@example.com', password: 'longpassword', address: 'x'.repeat(201) });
+    assert.equal(long.status, 400);
+    assert.match(long.data.error, /at most 200/);
+    const max = await client()('POST', '/api/auth/register', { name: 'Max', email: 'max@example.com', password: 'longpassword', address: 'x'.repeat(200) });
+    assert.equal(max.status, 201);
   });
 
   test('register with a short password and bad email shows clear errors (negative)', async () => {
@@ -98,7 +128,7 @@ describe('auth', () => {
   });
 
   test('register with an email that already exists (boundary)', async () => {
-    const res = await client()('POST', '/api/auth/register', { name: 'Copy', email: 'RESIDENT1@example.com', password: 'longpassword' });
+    const res = await client()('POST', '/api/auth/register', { name: 'Copy', email: 'RESIDENT1@example.com', password: 'longpassword', address: '1 Luna St.' });
     assert.equal(res.status, 409);
   });
 
@@ -287,6 +317,31 @@ describe('holidays API', () => {
   });
 });
 
+describe('PSGC address API', () => {
+  test('provinces, cities and barangays for the request form', async () => {
+    const call = client();
+    const provinces = await call('GET', '/api/psgc/provinces');
+    assert.equal(provinces.status, 200);
+    assert.deepEqual(provinces.data.map((p) => p.name), ['Metro Manila (NCR)', 'Ilocos Norte']);
+    const cities = await call('GET', '/api/psgc/provinces/012800000/cities');
+    assert.deepEqual(cities.data, [{ code: '012801000', name: 'Adams' }]);
+    const barangays = await call('GET', '/api/psgc/cities/012801000/barangays');
+    assert.deepEqual(barangays.data, [{ code: '012801001', name: 'Adams (Pob.)' }]);
+  });
+
+  test('bad code gives 400, unknown place 404, service down 503', async () => {
+    const call = client();
+    const bad = await call('GET', '/api/psgc/provinces/abc/cities');
+    assert.equal(bad.status, 400);
+    assert.match(bad.data.error, /9 digits/);
+    assert.equal((await call('GET', '/api/psgc/cities/999999999/barangays')).status, 404);
+    psgcFetch.mock.mockImplementationOnce(async () => { throw new TypeError('fetch failed'); });
+    const down = await call('GET', '/api/psgc/provinces/012900000/cities');
+    assert.equal(down.status, 503);
+    assert.match(down.data.error, /could not be reached/);
+  });
+});
+
 describe('pages', () => {
   test('static pages are served', async () => {
     for (const page of ['/', '/login.html', '/register.html', '/resident.html', '/secretary.html', '/captain.html', '/claim.html']) {
@@ -342,13 +397,14 @@ describe('captain', () => {
   test('newest resident accounts: a new registration shows first, without the password hash', async () => {
     const newcomer = client();
     const email = `demo${Date.now()}@example.com`;
-    assert.equal((await newcomer('POST', '/api/auth/register', { name: 'Demo Resident', email, password: 'DemoPass123' })).status, 201);
+    assert.equal((await newcomer('POST', '/api/auth/register', { name: 'Demo Resident', email, password: 'DemoPass123', address: '7 Luna St., Barangay San Isidro' })).status, 201);
     const captain = await loginAs('captain');
     const res = await captain('GET', '/api/residents/recent');
     assert.equal(res.status, 200);
     assert.ok(res.data.length <= 10);
     assert.equal(res.data[0].email, email);
     assert.equal(res.data[0].requests, 0);
+    assert.equal(res.data[0].address, '7 Luna St., Barangay San Isidro');
     assert.equal(res.data[0].password_hash, undefined);
     assert.equal(res.data[0].passwordHash, undefined);
     const resident = await loginAs('resident');

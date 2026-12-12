@@ -18,20 +18,25 @@ const PER_ROLE = 20;
 const REQUEST_COUNT = 30;
 
 // Test logins (also in the README): resident1@example.com / Resident123!, etc.
+// resident n (from 0) always gets the same sample address
+const residentAddress = (n) => `${10 + n} ${STREETS[n % STREETS.length]}, Barangay San Isidro`;
+
 export const TEST_PASSWORDS = { resident: 'Resident123!', secretary: 'Secretary123!', captain: 'Captain123!' };
 
 export function seed(db, { today = new Date() } = {}) {
   db.exec('DELETE FROM release_log; DELETE FROM payments; DELETE FROM requests; DELETE FROM users;');
   db.exec("DELETE FROM sqlite_sequence WHERE name IN ('users', 'requests', 'payments', 'release_log');");
 
-  const addUser = db.prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
+  const addUser = db.prepare('INSERT INTO users (name, email, password_hash, role, address) VALUES (?, ?, ?, ?, ?)');
   const ids = { resident: [], secretary: [], captain: [] };
   for (const role of Object.keys(ids)) {
     // one scrypt hash per role keeps seeding fast; every password is still hashed
     const hash = hashPassword(TEST_PASSWORDS[role]);
     for (let i = 1; i <= PER_ROLE; i++) {
       const name = `${FIRST[(i - 1) % FIRST.length]} ${LAST[(i * 7 + role.length) % LAST.length]}`;
-      const result = addUser.run(name, `${role}${i}@example.com`, hash, role);
+      // residents get a sample address; staff have none
+      const address = role === 'resident' ? residentAddress(i - 1) : null;
+      const result = addUser.run(name, `${role}${i}@example.com`, hash, role, address);
       ids[role].push(Number(result.lastInsertRowid));
     }
   }
@@ -54,7 +59,7 @@ export function seed(db, { today = new Date() } = {}) {
     perDay[day] = (perDay[day] ?? 0) + 1;
 
     const userId = ids.resident[i % PER_ROLE];
-    const user = db.prepare('SELECT name FROM users WHERE id = ?').get(userId);
+    const user = db.prepare('SELECT name, address FROM users WHERE id = ?').get(userId);
     const docType = DOC_TYPES[i % DOC_TYPES.length];
     const fee = computeFee(docType);
     const status = daysAgo === 0 ? 'submitted'
@@ -62,7 +67,7 @@ export function seed(db, { today = new Date() } = {}) {
         : i % 4 === 1 ? 'ready'
           : fee > 0 ? 'for_payment' : 'ready';
     const createdAt = created.toISOString();
-    const result = addRequest.run(userId, user.name, `${10 + i} ${STREETS[i % STREETS.length]}, Barangay San Isidro`,
+    const result = addRequest.run(userId, user.name, user.address,
       docType, PURPOSES[i % PURPOSES.length], fee, status, formatQueueNumber(day, perDay[day]), createdAt, createdAt);
     const requestId = Number(result.lastInsertRowid);
 

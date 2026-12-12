@@ -9,7 +9,7 @@ const db = openDb();
 
 const total = db.prepare('SELECT role, COUNT(*) AS count FROM users GROUP BY role ORDER BY role').all();
 const rows = db.prepare(`
-  SELECT id, name, email, role, created_at AS "created (UTC)"
+  SELECT id, name, email, role, address, created_at AS "created (UTC)"
   FROM users ORDER BY id DESC LIMIT ?`).all(limit);
 
 console.log(`Database: ${DEFAULT_DB_PATH}`);

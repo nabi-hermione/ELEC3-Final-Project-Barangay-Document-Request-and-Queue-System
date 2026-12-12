@@ -1,6 +1,7 @@
 import {
   api, badge, clearMessage, confirmDialog, DOC_LABELS, esc, loadTable, peso, requireUser, setMessage,
 } from './common.js';
+import { setupAddressPicker } from './address.js';
 
 const form = document.querySelector('#request-form');
 const formMessage = document.querySelector('#form-message');
@@ -10,6 +11,8 @@ const rows = document.querySelector('#request-rows');
 const field = (id) => document.querySelector(`#${id}`);
 let requests = [];
 let userName = '';
+let userAddress = '';
+let picker = { reset() {} };
 
 function actionsFor(r) {
   const buttons = [];
@@ -61,7 +64,10 @@ async function refresh() {
 
 function resetForm() {
   form.reset();
+  picker.reset();
+  document.querySelector('.change-address').open = false;
   field('fullName').value = userName;
+  field('address').value = userAddress;
   field('edit-id').value = '';
   field('submit-button').textContent = 'Submit request';
   field('cancel-edit').hidden = true;
@@ -112,6 +118,7 @@ rows.addEventListener('click', async (event) => {
   clearMessage(pageMessage);
 
   if (button.dataset.action === 'edit') {
+    picker.reset();
     field('edit-id').value = r.id;
     field('docType').value = r.docType;
     field('fullName').value = r.fullName;
@@ -153,8 +160,11 @@ rows.addEventListener('click', async (event) => {
 
 const user = await requireUser('resident');
 if (user) {
+  picker = setupAddressPicker({ api, setMessage, clearMessage });
   userName = user.name;
+  userAddress = user.address ?? '';
   field('fullName').value = userName;
+  field('address').value = userAddress;
   // Coming back from HitPay: /resident.html?paid=12
   const paid = new URLSearchParams(location.search).get('paid');
   if (paid) setMessage(pageMessage, 'success', 'Back from the test checkout. Your status updates as soon as HitPay confirms the payment.');
