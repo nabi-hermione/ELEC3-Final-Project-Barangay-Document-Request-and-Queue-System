@@ -10,7 +10,7 @@ A web system where residents request barangay documents online, pay fees in test
 
 **Barangay Document Request and Queue System**
 
-- **Live URL:** (ilagay dito ang Render link kapag na-deploy na)
+- **Live URL:** https://barangay-document-request-and-queueing.onrender.com
 - **Architecture page:** `/architecture` on the live site, or open [docs/architecture.html](docs/architecture.html)
 - **AI slop comparison page:** `/compare` on the live site
 
@@ -35,7 +35,7 @@ This project gives residents an online request process and gives staff one place
 - Give each request a daily queue number that resets every day.
 - Accept document fees online through a test-mode payment provider, and skip payment for free documents.
 - Record every release in a release log (who released it, when, which document, and who received it).
-- Generate a monthly report of requests per type and status, with total fees collected, exportable to CSV.
+- Generate a monthly report of requests per type and status, with total fees collected, exportable to CSV and to a PDF in the same look as the pages.
 
 ### Intended Users
 
@@ -43,7 +43,7 @@ This project gives residents an online request process and gives staff one place
 |---|---|
 | **Resident** | Registers, submits and edits requests, sees the status and queue number, pays (test mode), shows the claim stub QR |
 | **Barangay Secretary** | Manages today's queue, moves requests through the workflow, releases documents, keeps the release log |
-| **Barangay Captain** | Reviews the monthly report, downloads it as CSV, sees the staff overview |
+| **Barangay Captain** | Reviews the monthly report, downloads it as CSV or PDF, sees the staff overview |
 
 ---
 
@@ -54,7 +54,7 @@ This project gives residents an online request process and gives staff one place
 | 1 | **Online request form** with validation in the page and on the server; edit or cancel while still submitted (with confirmation) | Resident page |
 | 2 | **My requests with status**: submitted, for payment, ready, released; invalid status jumps are blocked | Resident page |
 | 3 | **Daily queue number** like `2026-12-11-007`, resetting every day; secretary sees today's queue | Resident and Secretary pages |
-| 4 | **Release log** (who released, when, document, receiver) and **monthly report** with CSV download | Secretary and Captain pages |
+| 4 | **Release log** (who released, when, document, receiver) and **monthly report** with CSV and PDF download | Secretary and Captain pages |
 | 5 | **Online payment (test mode)** through HitPay sandbox; free documents skip payment | Resident page |
 | 6 | **Claim stub with QR code** (goQR) and the earliest claim date, skipping weekends and holidays (Nager.Date) | Claim stub page |
 | 7 | **Login and register** with clear error messages; each role only sees its own pages | All pages |
@@ -97,6 +97,7 @@ Every page shows a loading message, an error message and an empty message ("No r
 | SQLite (`node:sqlite`, built into Node) | Database; nothing native to install |
 | HTML, CSS, JavaScript (no framework) | Frontend pages in `public/` |
 | helmet, cors | Security headers and CORS (third-party middleware) |
+| pdfkit | Makes the monthly report PDF (`src/services/reportPdf.js`) |
 | node:test, node:assert/strict | Built-in test runner |
 | HitPay (sandbox) | Test-mode payments |
 | goQR, Nager.Date | External APIs (claim stub QR, Philippine holidays) |
@@ -110,7 +111,7 @@ The full Architecture page, with a status legend (Live, Inactive, Simulated, Pla
 
 ```mermaid
 flowchart TB
-  U["Users<br/>Resident · Secretary · Captain"] -->|"HTTPS · HTML, CSS, JS"| H["Hosting<br/>Render (planned) · localhost:3000"]
+  U["Users<br/>Resident · Secretary · Captain"] -->|"HTTPS · HTML, CSS, JS"| H["Hosting<br/>Render (live) · localhost:3000"]
   H --> F["Frontend (public/)<br/>login, register, resident, claim,<br/>secretary, captain, architecture, compare"]
   F -->|"fetch · JSON · session cookie"| B["Backend (src/)<br/>Express app → middleware → routes → services"]
   B -->|"SQL queries (node:sqlite)"| D[("SQLite<br/>users · requests · payments · release_log")]
@@ -125,7 +126,7 @@ flowchart TB
 | API | Express routes in `src/routes/` that return JSON |
 | Middleware | helmet, cors, `express.json`, `express.static`, logger, sessions and role checks, error handler |
 | Services | Business rules in `src/services/`: validation, fees, status workflow, queue numbers, payments, release log, reports, QR, holidays, passwords |
-| Data | SQLite tables in `src/db/index.js`, plus the release log file and CSV reports in `data/` |
+| Data | SQLite tables in `src/db/index.js`, plus the release log file and CSV reports in `data/`; PDF reports are made in memory and sent as a download |
 
 ---
 
@@ -140,7 +141,7 @@ flowchart TB
 | 5 | Promises (.then/.catch/.finally, async/await) | `src/services/report.js`, `src/routes/holidays.js`, `public/js/*.js` | `generateReportFile()` chain; `Promise.all` for two years of holidays; `await api(...)` in the pages |
 | 6 | Error handling (throw, try/catch/finally, async errors) | `src/services/requests.js`, `src/services/qr.js`, `src/services/holidays.js`, `src/middleware/errors.js` | `validateRequest()` throws; `fetchQrPng()` / `getHolidays()` try/catch with friendly errors; `HttpError` and `errorHandler()`; transaction with `ROLLBACK` in the release route |
 | 7 | Modules (ES Modules, CommonJS awareness) | `package.json`, all `src/` and `public/js/` files | `"type": "module"`, `import` / `export`, `<script type="module">` |
-| 8 | npm and package.json | `package.json` | express, helmet, cors; scripts start, dev, test, test:slop, seed |
+| 8 | npm and package.json | `package.json` | express, helmet, cors, pdfkit; scripts start, dev, test, test:slop, seed |
 | 9 | Built-in modules (fs, path, events, crypto, util) | `release.js`, `report.js`, `payments.js`, `auth.js`, `routes/requests.js` | `fs`, `path.join`, `EventEmitter`, `crypto.randomUUID()`, `crypto.createHmac()`, `crypto.scryptSync()`, `util.promisify` |
 | 10 | Web server, HTTP methods, REST, JSON | `src/app.js`, `src/server.js`, `src/routes/` | `createApp()`; GET/POST/PUT/DELETE in `routes/requests.js`; JSON responses with status codes 200/201/204/400/401/403/404/409/503 |
 | 11 | Middleware (built-in, custom, third-party, error-handling) | `src/app.js`, `src/middleware/` | built-in `express.json`, `express.static`; custom `logger`, `loadSession`, `requireRole`; third-party `helmet`, `cors`; error-handling `errorHandler(err, req, res, next)` |
@@ -168,7 +169,7 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message" }`.
 | GET | `/api/requests/:id/qr` | Claim stub QR (PNG) | Owner, Secretary, Captain |
 | POST | `/api/payments/webhook` | HitPay webhook (signature checked) | HitPay |
 | GET | `/api/release-log` | Release log | Secretary, Captain |
-| GET | `/api/reports/:month` · `/api/reports/:month/csv` | Monthly report / CSV download | Captain |
+| GET | `/api/reports/:month` · `/api/reports/:month/csv` · `/api/reports/:month/pdf` | Monthly report / CSV download / PDF download | Captain |
 | GET | `/api/staff` | Staff overview | Captain |
 | GET | `/api/holidays?year=` · `/api/holidays/next-working-day?date=` | PH holidays / earliest claim date | Anyone |
 | GET | `/api/health` | Health check | Anyone |
@@ -285,13 +286,13 @@ Save the output (PowerShell, keeps the file readable on GitHub):
 npm test | Out-File -Encoding utf8 docs/test-results.txt
 ```
 
-What the tests cover (97 tests, all passing):
+What the tests cover (102 tests, all passing):
 
 - `test/requests.test.js`: `validateRequest()`, `computeFee()` and `canTransition()`, each with a positive, negative and boundary case.
 - `test/queue.test.js`: `nextQueueNumber()`, including the first number of a new day resetting to 001.
-- `test/report.test.js`: `buildMonthlyReport()` (including an empty month), `exportReportCsv()` and `generateReportFile()`, with resolved and rejected Promise tests; `writeReleaseLog()` error callback.
+- `test/report.test.js`: `buildMonthlyReport()` (including an empty month), `exportReportCsv()`, `generateReportFile()` and `buildReportPdf()` (one-page PDF, empty month, missing report), with resolved and rejected Promise tests; `writeReleaseLog()` error callback.
 - `test/payments.test.js`: `createInvoice()` with HitPay **mocked** using `mock.fn()`, webhook signature checks, and webhook parsing.
-- `test/api.test.js`: every API route through a real HTTP server: register and login errors, role checks, status workflow, release log, payments with HitPay mocked, webhook signature, reports, CSV, holidays, QR, pages.
+- `test/api.test.js`: every API route through a real HTTP server: register and login errors, role checks, status workflow, release log, payments with HitPay mocked, webhook signature, reports, CSV, PDF, holidays, QR, pages.
 - `test/external.test.js`: goQR and Nager.Date services with `fetch` mocked: success, non-200, timeout, rate limit, cache; `nextWorkingDay()` across weekends, Christmas and New Year.
 
 Only the built-in `node:test` and `node:assert/strict` are used. No extra test packages.
@@ -330,7 +331,7 @@ We asked an AI tool, with one short prompt each, for a resident dashboard and a 
 | Accessibility | `alert()` pop-ups block the page; no skip link; no ARIA labels | Labels on every field, skip link, focus outline, text status badges, keyboard-friendly dialog |
 | Responsiveness | Bootstrap grid; wide tables only scroll sideways on phones | Tables become stacked cards under 640px; checked on a 390px screen |
 | Performance | Bootstrap CSS and icons from a CDN | One small CSS file; outside API results cached |
-| Tests | None | 97 automated tests |
+| Tests | None | 102 automated tests |
 | Documentation | None | This README, Architecture page, comments |
 
 **Same rules on both versions** (`npm run test:slop`, saved in [docs/ai-slop-test-results.txt](docs/ai-slop-test-results.txt)): the slop version **fails 9 of 10** checks: wrong clearance fee (₱50), six document types instead of three, fee taken from the browser, queue number not resetting per day, duplicate numbers across browsers, submit faked with `setTimeout`, no status workflow, hard-coded dashboard queue number, and `alert()` for errors. It passes one: user text is not put into `innerHTML`.

@@ -6,72 +6,129 @@
   <title>Architecture · Barangay Document Request and Queue System</title>
   <!-- Self-contained on purpose: the same file is saved as docs/architecture.html and opens without the server. -->
   <style>
+    /* Same peach theme as public/css/style.css, copied here so this file also opens on its own. */
     :root {
       color-scheme: light dark;
-      --bg: #f6f7f9; --card: #ffffff; --text: #1c2430; --muted: #4d5869; --border: #c9d1dc;
-      --live: #067647; --inactive: #5b6474; --simulated: #8a4b00; --planned: #6941c6; --link: #1d4ed8;
+      --bg: #faf6f1; --card: #ffffff; --card-2: #fcf9f5; --text: #2a1f18; --muted: #66574b;
+      --border: #eee3d8; --border-strong: #dccbbb;
+      --primary: #f2c6a5; --primary-soft: #fbebdf; --link: #9a4a1f; --focus: #c0652f;
+      --live: #1f6b43; --inactive: #5b5f66; --simulated: #7a4a00; --planned: #1d4f7a;
+      --shadow: 0 1px 2px rgb(20 40 70 / .04), 0 10px 30px rgb(20 40 70 / .06);
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #11151c; --card: #1b212b; --text: #e8ecf2; --muted: #a9b4c3; --border: #334055;
-        --live: #6ee7a8; --inactive: #b4bdca; --simulated: #fcc66b; --planned: #c4b5fd; --link: #8fb3ff;
+        --bg: #11161d; --card: #19202a; --card-2: #1f2733; --text: #e9eef5; --muted: #aab6c5;
+        --border: #2c3644; --border-strong: #3a4656;
+        --primary: #f2c6a5; --primary-soft: #3a2a1f; --link: #f2c6a5; --focus: #f2c6a5;
+        --live: #86dcaa; --inactive: #c3cbd6; --simulated: #f5cd74; --planned: #9fcbf0;
+        --shadow: 0 10px 30px rgb(0 0 0 / .35);
       }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-    main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
-    a { color: var(--link); }
-    :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
-    h1 { font-size: 1.6rem; margin: .5rem 0; }
-    h2 { font-size: 1.2rem; margin: 2rem 0 .75rem; }
-    .summary { max-width: 70ch; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    a { color: var(--link); text-underline-offset: 3px; }
+    a:hover { color: var(--text); }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 8px; }
+    code { background: var(--card-2); border: 1px solid var(--border); border-radius: 6px; padding: 0 .3em; font-size: .88em; }
 
-    /* status badges */
-    .s { display: inline-block; font-size: .78rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; border: 2px solid currentColor; white-space: nowrap; }
+    /* header, same look as the other pages */
+    header.top {
+      display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between;
+      padding: .75rem max(1rem, calc((100% - 1100px) / 2 + 1rem));
+      background: var(--card); border-bottom: 1px solid var(--border); box-shadow: 0 4px 20px rgb(20 40 70 / .04);
+    }
+    .brand { display: inline-flex; align-items: center; gap: .65rem; text-decoration: none; color: var(--text); }
+    .logo { flex: none; display: block; }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .brand-name { font-size: 1.05rem; font-weight: 800; }
+    .brand-sub { font-size: .7rem; font-weight: 600; color: var(--link); letter-spacing: .14em; text-transform: uppercase; }
+    header.top nav { display: flex; flex-wrap: wrap; gap: .25rem .4rem; }
+    header.top nav a { color: var(--text); text-decoration: none; padding: .5rem .95rem; border-radius: 999px; font-size: .95rem; transition: background-color .2s; }
+    header.top nav a:hover, header.top nav a[aria-current="page"] { background: var(--primary-soft); }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem 3rem; }
+    .eyebrow { display: inline-block; margin: 0 0 .6rem; font-size: .74rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--link); background: var(--primary-soft); border-radius: 999px; padding: .25rem .8rem; }
+    h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); line-height: 1.15; letter-spacing: -.03em; margin: 0 0 .6rem; }
+    h2 { font-size: 1.25rem; letter-spacing: -.01em; margin: 2.25rem 0 .9rem; }
+    .summary { max-width: 72ch; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 1.25rem 1.5rem; box-shadow: var(--shadow); }
+    .card > h2:first-child { margin-top: 0; }
+
+    /* status badges: colour plus border style, so they also work without colour */
+    .s { display: inline-block; font-size: .76rem; font-weight: 700; padding: .05rem .55rem; border-radius: 999px; border: 2px solid currentColor; white-space: nowrap; vertical-align: middle; }
     .s.live { color: var(--live); }
     .s.inactive { color: var(--inactive); border-style: dotted; }
     .s.simulated { color: var(--simulated); border-style: dashed; }
     .s.planned { color: var(--planned); border-style: double; border-width: 3px; }
-    .legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; list-style: none; padding: 0; margin: .75rem 0 0; }
+    .legend { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; list-style: none; padding: 0; margin: .75rem 0 0; }
     .legend li { display: flex; gap: .5rem; align-items: center; }
 
     /* layer diagram */
-    .layer { background: var(--card); border: 1px solid var(--border); border-left: 6px solid var(--link); border-radius: 10px; padding: .75rem 1rem; }
-    .layer h3 { margin: 0 0 .5rem; font-size: 1rem; }
-    .layer .num { color: var(--muted); font-weight: 400; }
-    .boxes { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-    .box { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .6rem; }
-    .box strong { display: block; }
-    .box small { color: var(--muted); display: block; }
-    .box code { font-size: .8rem; }
-    .arrow { display: flex; align-items: center; gap: .6rem; padding: .35rem 0 .35rem 1.5rem; color: var(--muted); font-size: .9rem; }
-    .arrow::before { content: "↓"; font-size: 1.3rem; color: var(--text); }
+    .layer { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 1rem 1.25rem; box-shadow: var(--shadow); }
+    .layer h3 { margin: 0 0 .75rem; font-size: 1.02rem; display: flex; align-items: center; gap: .55rem; }
+    .layer .num { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--primary); color: #4a2412; font-size: .88rem; font-weight: 700; }
+    .boxes { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .box { background: var(--card-2); border: 1px solid var(--border); border-radius: 14px; padding: .65rem .8rem; }
+    .box strong { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+    .box small { color: var(--muted); display: block; margin-top: .2rem; font-size: .86rem; }
+    .arrow { display: flex; align-items: center; gap: .6rem; padding: .5rem 0 .5rem 1.6rem; color: var(--muted); font-size: .9rem; }
+    .arrow::before { content: "↓"; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--primary-soft); color: var(--link); font-weight: 700; }
 
     /* flows and deploy steps */
-    .flows { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .flows { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .flows h3 { margin: 0 0 .5rem; font-size: 1rem; }
     ol.steps { margin: .5rem 0 0; padding-left: 1.25rem; }
-    ol.steps li { margin-bottom: .4rem; }
-    .deploy { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; list-style: none; padding: 0; }
-    .deploy li { flex: 1 1 180px; }
-    .deploy li .box { height: 100%; }
-    .note { border-left: 4px solid var(--planned); }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: .4rem; border-bottom: 1px solid var(--border); }
+    ol.steps li { margin-bottom: .45rem; }
+    ol.steps li::marker { color: var(--link); font-weight: 700; }
+    .deploy { display: flex; flex-wrap: wrap; gap: .75rem; align-items: stretch; list-style: none; padding: 0; }
+    .deploy li { flex: 1 1 190px; }
+    .deploy li .box { height: 100%; background: var(--card); box-shadow: var(--shadow); }
+    .note { border-left: 6px solid var(--primary); }
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: .76rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    tbody tr:last-child td { border-bottom: 0; }
     .scroll { overflow-x: auto; }
     #legend-title, .note p { margin-top: 0; }
-    @media (max-width: 640px) { .arrow { padding-left: .5rem; } }
+    .note p { margin-bottom: 0; }
+    footer.site { text-align: center; color: var(--muted); font-size: .85rem; padding: 1.5rem 1rem 2rem; border-top: 1px solid var(--border); }
+    @media (max-width: 640px) {
+      main { padding: 1.25rem .85rem 2rem; }
+      .card, .layer { padding: 1rem; }
+      .arrow { padding-left: .5rem; }
+      header.top nav { margin-left: -.5rem; }
+      header.top nav a { padding: .35rem .7rem; font-size: .92rem; }
+    }
   </style>
 </head>
 <body>
-<main>
-  <p><a href="/">← Back to the system</a> · <a href="/compare">AI slop comparison</a></p>
+<header class="top">
+  <a class="brand" href="/">
+      <svg class="logo" width="42" height="42" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="31" fill="#9a4a1f"/>
+      <circle cx="32" cy="32" r="26.5" fill="none" stroke="#f2c6a5" stroke-width="1.5"/>
+      <path d="M15 26 L32 15 L49 26 Z" fill="#ffffff"/>
+      <circle cx="32" cy="22" r="2.2" fill="#9a4a1f"/>
+      <rect x="17" y="27.5" width="30" height="3" rx="1" fill="#ffffff"/>
+      <rect x="19.5" y="32" width="4" height="12" rx="1" fill="#ffffff"/>
+      <rect x="26.5" y="32" width="4" height="12" rx="1" fill="#ffffff"/>
+      <rect x="33.5" y="32" width="4" height="12" rx="1" fill="#ffffff"/>
+      <rect x="40.5" y="32" width="4" height="12" rx="1" fill="#ffffff"/>
+      <rect x="16" y="45.5" width="32" height="3" rx="1" fill="#ffffff"/>
+      <rect x="15" y="49.5" width="34" height="3" rx="1" fill="#b9d6c4"/>
+      </svg>
+    <span class="brand-text"><span class="brand-name">Barangay San Isidro</span><span class="brand-sub">e-Documents</span></span>
+  </a>
+  <nav><a href="/">Home</a><a href="/architecture" aria-current="page">Architecture</a><a href="/compare">AI slop comparison</a></nav>
+</header>
+<main id="main">
+  <p class="eyebrow">System architecture</p>
   <h1>Barangay Document Request and Queue System — Architecture</h1>
   <p class="summary">
     Residents request a Barangay Clearance, Certificate of Residency or Certificate of Indigency online, get a daily queue
     number, pay in HitPay <strong>test mode</strong>, and claim the document with a QR claim stub. The secretary moves each
     request through <em>submitted → for payment → ready → released</em> and keeps a release log. The captain sees a monthly
-    report with CSV export. One Node.js + Express app serves both the pages and the JSON API, and stores data in SQLite.
+    report with CSV and PDF export. One Node.js + Express app serves both the pages and the JSON API, and stores data in SQLite.
   </p>
 
   <section class="card" aria-labelledby="legend-title">
@@ -91,7 +148,7 @@
       <div class="boxes">
         <div class="box"><strong>Resident <span class="s live">Live</span></strong><small>Registers, requests, pays (test), shows claim stub</small></div>
         <div class="box"><strong>Secretary <span class="s live">Live</span></strong><small>Today's queue, status buttons, release log</small></div>
-        <div class="box"><strong>Captain <span class="s live">Live</span></strong><small>Monthly report, CSV, staff overview</small></div>
+        <div class="box"><strong>Captain <span class="s live">Live</span></strong><small>Monthly report, CSV, PDF, staff overview</small></div>
       </div>
     </section>
     <div class="arrow">HTTPS · browser loads HTML, CSS, JS</div>
@@ -101,7 +158,7 @@
       <div class="boxes">
         <div class="box"><strong>Local PC <span class="s live">Live</span></strong><small><code>npm start</code> → http://localhost:3000</small></div>
         <div class="box"><strong>GitHub <span class="s live">Live</span></strong><small>Source code, branches per member, pull requests</small></div>
-        <div class="box"><strong>Render free tier <span class="s planned">Planned</span></strong><small>Web service, HTTPS, <code>npm start</code>. Sleeps when idle; SQLite resets on restart, so the app re-seeds</small></div>
+        <div class="box"><strong>Render free tier <span class="s live">Live</span></strong><small><a href="https://barangay-document-request-and-queueing.onrender.com">barangay-document-request-and-queueing.onrender.com</a>. Web service, HTTPS, <code>npm start</code>. Sleeps when idle; SQLite resets on restart, so the app re-seeds</small></div>
       </div>
     </section>
     <div class="arrow">Static files from <code>public/</code> · pages call the API with fetch</div>
@@ -112,7 +169,7 @@
         <div class="box"><strong>Login and register <span class="s live">Live</span></strong><small><code>login.html</code>, <code>register.html</code></small></div>
         <div class="box"><strong>Resident pages <span class="s live">Live</span></strong><small><code>resident.html</code>, <code>claim.html</code> (QR + claim date)</small></div>
         <div class="box"><strong>Secretary page <span class="s live">Live</span></strong><small><code>secretary.html</code> (queue, release, holidays)</small></div>
-        <div class="box"><strong>Captain page <span class="s live">Live</span></strong><small><code>captain.html</code> (report, CSV, staff)</small></div>
+        <div class="box"><strong>Captain page <span class="s live">Live</span></strong><small><code>captain.html</code> (report, CSV, PDF, staff)</small></div>
         <div class="box"><strong>Shared code <span class="s live">Live</span></strong><small><code>js/common.js</code>: fetch wrapper, loading/error/empty messages, confirm dialog</small></div>
       </div>
     </section>
@@ -124,7 +181,7 @@
         <div class="box"><strong>Express app <span class="s live">Live</span></strong><small><code>app.js</code>, <code>server.js</code></small></div>
         <div class="box"><strong>Middleware <span class="s live">Live</span></strong><small>helmet, cors, <code>express.json</code>, logger, sessions + role checks, error handler</small></div>
         <div class="box"><strong>Routes and controllers <span class="s live">Live</span></strong><small><code>routes/</code>: auth, requests, payments, reports, staff, holidays</small></div>
-        <div class="box"><strong>Services <span class="s live">Live</span></strong><small>requests (rules, fees), queue, release, report, payments, qr, holidays, auth</small></div>
+        <div class="box"><strong>Services <span class="s live">Live</span></strong><small>requests (rules, fees), queue, release, report, reportPdf (pdfkit), payments, qr, holidays, auth</small></div>
       </div>
     </section>
     <div class="arrow">SQL queries (<code>node:sqlite</code>) · file writes (<code>fs</code>)</div>
@@ -195,13 +252,13 @@
   <ol class="deploy">
     <li><div class="box"><strong>1. Local development <span class="s live">Live</span></strong><small><code>npm install</code>, <code>npm run dev</code>, <code>npm test</code></small></div></li>
     <li><div class="box"><strong>2. GitHub <span class="s live">Live</span></strong><small>Branch per task → pull request → review → merge to <code>main</code></small></div></li>
-    <li><div class="box"><strong>3. Render <span class="s planned">Planned</span></strong><small>Web service from <code>main</code>, start command <code>npm start</code>, variables from <code>.env.example</code></small></div></li>
-    <li><div class="box"><strong>4. Live link <span class="s planned">Planned</span></strong><small>Set <code>APP_URL</code> to the Render URL so HitPay can reach the webhook</small></div></li>
+    <li><div class="box"><strong>3. Render <span class="s live">Live</span></strong><small>Web service from <code>main</code>, start command <code>npm start</code>, variables from <code>.env.example</code></small></div></li>
+    <li><div class="box"><strong>4. Live link <span class="s live">Live</span></strong><small><a href="https://barangay-document-request-and-queueing.onrender.com">barangay-document-request-and-queueing.onrender.com</a>. <code>APP_URL</code> is set to this URL so HitPay can send the resident back</small></div></li>
   </ol>
 
   <h2>Not built yet</h2>
   <div class="card note">
-    <p>Render deployment and the live link, the PSGC address picker and the "ready for release" email are
+    <p>The PSGC address picker and the "ready for release" email are
     <span class="s planned">Planned</span>. HitPay is <span class="s simulated">Simulated</span> only (sandbox) and needs the sandbox key in
     <code>.env</code>. Sessions are kept in memory, so everyone is logged out when the server restarts.</p>
   </div>
@@ -219,11 +276,13 @@
         <tr><td>POST</td><td><code>/api/requests/:id/pay</code></td><td>Resident</td></tr>
         <tr><td>GET</td><td><code>/api/requests/:id/qr</code></td><td>Owner, staff</td></tr>
         <tr><td>POST</td><td><code>/api/payments/webhook</code></td><td>HitPay (signature checked)</td></tr>
-        <tr><td>GET</td><td><code>/api/reports/:month</code>, <code>/api/reports/:month/csv</code>, <code>/api/staff</code></td><td>Captain</td></tr>
+        <tr><td>GET</td><td><code>/api/reports/:month</code>, <code>/api/reports/:month/csv</code>, <code>/api/reports/:month/pdf</code>, <code>/api/staff</code></td><td>Captain</td></tr>
         <tr><td>GET</td><td><code>/api/holidays?year=</code>, <code>/api/holidays/next-working-day</code></td><td>Anyone</td></tr>
+        <tr><td>GET</td><td><code>/api/health</code> (server status check, answers <code>{"status":"ok"}</code>)</td><td>Anyone</td></tr>
       </tbody>
     </table>
   </div>
 </main>
+<footer class="site">Barangay San Isidro e-Documents · Online document requests and queue · Payments run in test mode</footer>
 </body>
 </html>

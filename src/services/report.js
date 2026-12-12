@@ -21,14 +21,35 @@ export function buildMonthlyReport(month, requests = []) {
   return { month, total: inMonth.length, byType, byStatus, totalFees };
 }
 
+// Readable names for the CSV, so the captain sees "Barangay Clearance" instead of "clearance"
+const DOC_NAMES = {
+  clearance: 'Barangay Clearance',
+  residency: 'Certificate of Residency',
+  indigency: 'Certificate of Indigency',
+};
+const STATUS_NAMES = {
+  submitted: 'Submitted',
+  for_payment: 'For payment',
+  ready: 'Ready for release',
+  released: 'Released',
+};
+
+// Put a value in quotes when it has a comma, quote or line break (CSV rule)
+function csvCell(value) {
+  const text = String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
 export async function exportReportCsv(report, outDir) {
   await mkdir(outDir, { recursive: true });
-  const lines = ['category,key,count'];
-  for (const [k, v] of Object.entries(report.byType)) lines.push(`type,${k},${v}`);
-  for (const [k, v] of Object.entries(report.byStatus)) lines.push(`status,${k},${v}`);
-  lines.push(`fees,total,${report.totalFees}`);
+  const rows = [['Category', 'Item', 'Count']];
+  for (const [k, v] of Object.entries(report.byType)) rows.push(['Document', DOC_NAMES[k] ?? k, v]);
+  for (const [k, v] of Object.entries(report.byStatus)) rows.push(['Status', STATUS_NAMES[k] ?? k, v]);
+  rows.push(['Total requests', report.month, report.total]);
+  rows.push(['Fees collected (test)', 'Total (PHP)', Number(report.totalFees).toFixed(2)]);
   const file = path.join(outDir, `report-${report.month}.csv`);
-  await writeFile(file, lines.join('\n'));
+  // \uFEFF (BOM) tells Excel the file is UTF-8; \r\n line endings open cleanly in Excel on Windows
+  await writeFile(file, '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n');
   return file;
 }
 

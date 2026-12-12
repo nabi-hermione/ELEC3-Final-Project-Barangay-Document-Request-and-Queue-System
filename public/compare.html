@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI slop vs. engineered · Barangay e-Documents</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="/">Barangay San Isidro e-Documents</a>
+    <a class="brand" href="/"><img class="logo" src="/img/logo.svg" alt="" width="40" height="40"><span class="brand-text"><span class="brand-name">Barangay San Isidro</span><span class="brand-sub">e-Documents</span></span></a>
     <nav><a href="/architecture">Architecture</a><a href="/login.html">Log in</a></nav>
   </header>
   <main id="main">
@@ -52,7 +53,7 @@
             <tr><td>Accessibility</td><td><code>alert()</code> pop-ups block the page; no skip link; no ARIA labels</td><td>Labels on every field, skip link, focus outline, text status badges, keyboard-friendly confirm dialog</td></tr>
             <tr><td>Responsiveness</td><td>Bootstrap grid works; wide tables only scroll sideways on phones</td><td>Cards and tables turn into stacked cards under 640px; checked on a 390px screen</td></tr>
             <tr><td>Performance</td><td>Loads Bootstrap CSS and icons from a CDN (two extra downloads)</td><td>One small CSS file, no framework; outside API results are cached</td></tr>
-            <tr><td>Tests</td><td>None; fails 9 of our 10 rule checks (below)</td><td>97 automated tests with <code>node:test</code>, outside APIs and HitPay mocked</td></tr>
+            <tr><td>Tests</td><td>None; fails 9 of our 10 rule checks (below)</td><td>102 automated tests with <code>node:test</code>, outside APIs and HitPay mocked</td></tr>
             <tr><td>Documentation</td><td>None</td><td>README sections, Architecture page, comments in code</td></tr>
           </tbody>
         </table>
@@ -81,5 +82,6 @@
       <p class="hint">Full output: <code>docs/ai-slop-test-results.txt</code>. Our own suite: <code>npm test</code>.</p>
     </section>
   </main>
+  <footer class="site">Barangay San Isidro e-Documents · Online document requests and queue · Payments run in test mode</footer>
 </body>
 </html>

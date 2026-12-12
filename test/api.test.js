@@ -328,7 +328,14 @@ describe('captain', () => {
     assert.ok(report.data.total > 0);
     const csv = await captain('GET', `/api/reports/${month}/csv`);
     assert.equal(csv.status, 200);
-    assert.match(csv.data, /^category,key,count/);
+    assert.match(csv.data, /^\uFEFF?Category,Item,Count/);
+    assert.match(csv.data, /Document,Barangay Clearance,\d+/);
+    const pdf = await fetch(`${baseUrl}/api/reports/${month}/pdf`, { headers: { Cookie: await cookieFor('captain') } });
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    assert.match(pdf.headers.get('content-disposition'), /report-\d{4}-\d{2}\.pdf/);
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+    assert.equal((await captain('GET', '/api/reports/2026-13x/pdf')).status, 400);
     assert.equal((await captain('GET', '/api/reports/2026-13x')).status, 400);
   });
 

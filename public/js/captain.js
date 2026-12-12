@@ -17,6 +17,7 @@ async function loadReport() {
     return;
   }
   $('#csv').href = `/api/reports/${value}/csv`;
+  $('#pdf').href = `/api/reports/${value}/pdf`;
   $('#report').hidden = true;
   setMessage(message, 'loading', 'Loading report...');
   try {

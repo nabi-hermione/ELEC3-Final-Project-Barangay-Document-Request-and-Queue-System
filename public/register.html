@@ -4,16 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Register · Barangay e-Documents</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="/">Barangay San Isidro e-Documents</a>
-    <nav><a href="/login.html">Log in</a></nav>
+    <a class="brand" href="/"><img class="logo" src="/img/logo.svg" alt="" width="40" height="40"><span class="brand-text"><span class="brand-name">Barangay San Isidro</span><span class="brand-sub">e-Documents</span></span></a>
+    <nav><a href="/">Home</a><a href="/login.html">Log in</a></nav>
   </header>
-  <main>
+  <main id="main">
     <section class="card narrow">
+      <p class="eyebrow">For residents</p>
       <h1>Create a resident account</h1>
+      <p class="lead">Create an account to request documents and get a queue number.</p>
       <form id="register-form" novalidate>
         <label for="name">Full name</label>
         <input id="name" name="name" autocomplete="name" required minlength="2">
@@ -28,6 +32,7 @@
       <p class="hint">Already registered? <a href="/login.html">Log in</a>.</p>
     </section>
   </main>
+  <footer class="site">Barangay San Isidro e-Documents · Online document requests and queue · Payments run in test mode</footer>
   <script type="module" src="/js/register.js"></script>
 </body>
 </html>

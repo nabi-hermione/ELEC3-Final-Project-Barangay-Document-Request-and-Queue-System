@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t">
+  <title id="t">Barangay San Isidro e-Documents logo</title>
+  <!-- Original flat emblem: a barangay hall (roof, columns, steps) inside a round badge -->
+  <circle cx="32" cy="32" r="31" fill="#9a4a1f"/>
+  <circle cx="32" cy="32" r="26.5" fill="none" stroke="#f2c6a5" stroke-width="1.5"/>
+  <!-- roof (pediment) -->
+  <path d="M15 26 L32 15 L49 26 Z" fill="#ffffff"/>
+  <!-- small window in the roof -->
+  <circle cx="32" cy="22" r="2.2" fill="#9a4a1f"/>
+  <!-- beam -->
+  <rect x="17" y="27.5" width="30" height="3" rx="1" fill="#ffffff"/>
+  <!-- columns -->
+  <rect x="19.5" y="32" width="4" height="12" rx="1" fill="#ffffff"/>
+  <rect x="26.5" y="32" width="4" height="12" rx="1" fill="#ffffff"/>
+  <rect x="33.5" y="32" width="4" height="12" rx="1" fill="#ffffff"/>
+  <rect x="40.5" y="32" width="4" height="12" rx="1" fill="#ffffff"/>
+  <!-- steps -->
+  <rect x="16" y="45.5" width="32" height="3" rx="1" fill="#ffffff"/>
+  <rect x="15" y="49.5" width="34" height="3" rx="1" fill="#b9d6c4"/>
+</svg>
