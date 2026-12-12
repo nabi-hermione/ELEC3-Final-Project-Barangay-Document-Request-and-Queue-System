@@ -14,6 +14,17 @@ export function staffRoutes(db) {
     res.json(rows);
   });
 
+  // Captain: newest resident accounts (for showing that Register saves to the users table).
+  // Never sends password_hash.
+  router.get('/residents/recent', requireRole('captain'), (req, res) => {
+    const rows = db.prepare(`
+      SELECT u.id, u.name, u.email, u.created_at AS createdAt, COUNT(q.id) AS requests
+      FROM users u LEFT JOIN requests q ON q.user_id = u.id
+      WHERE u.role = 'resident'
+      GROUP BY u.id ORDER BY u.id DESC LIMIT 10`).all();
+    res.json(rows);
+  });
+
   // Secretary and captain: release log, newest first
   router.get('/release-log', requireRole('secretary', 'captain'), (req, res) => {
     const rows = db.prepare(`

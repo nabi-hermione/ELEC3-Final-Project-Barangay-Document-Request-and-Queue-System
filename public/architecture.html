@@ -276,7 +276,7 @@
         <tr><td>POST</td><td><code>/api/requests/:id/pay</code></td><td>Resident</td></tr>
         <tr><td>GET</td><td><code>/api/requests/:id/qr</code></td><td>Owner, staff</td></tr>
         <tr><td>POST</td><td><code>/api/payments/webhook</code></td><td>HitPay (signature checked)</td></tr>
-        <tr><td>GET</td><td><code>/api/reports/:month</code>, <code>/api/reports/:month/csv</code>, <code>/api/reports/:month/pdf</code>, <code>/api/staff</code></td><td>Captain</td></tr>
+        <tr><td>GET</td><td><code>/api/reports/:month</code>, <code>/api/reports/:month/csv</code>, <code>/api/reports/:month/pdf</code>, <code>/api/staff</code>, <code>/api/residents/recent</code></td><td>Captain</td></tr>
         <tr><td>GET</td><td><code>/api/holidays?year=</code>, <code>/api/holidays/next-working-day</code></td><td>Anyone</td></tr>
         <tr><td>GET</td><td><code>/api/health</code> (server status check, answers <code>{"status":"ok"}</code>)</td><td>Anyone</td></tr>
       </tbody>

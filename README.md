@@ -141,7 +141,7 @@ flowchart TB
 | 5 | Promises (.then/.catch/.finally, async/await) | `src/services/report.js`, `src/routes/holidays.js`, `public/js/*.js` | `generateReportFile()` chain; `Promise.all` for two years of holidays; `await api(...)` in the pages |
 | 6 | Error handling (throw, try/catch/finally, async errors) | `src/services/requests.js`, `src/services/qr.js`, `src/services/holidays.js`, `src/middleware/errors.js` | `validateRequest()` throws; `fetchQrPng()` / `getHolidays()` try/catch with friendly errors; `HttpError` and `errorHandler()`; transaction with `ROLLBACK` in the release route |
 | 7 | Modules (ES Modules, CommonJS awareness) | `package.json`, all `src/` and `public/js/` files | `"type": "module"`, `import` / `export`, `<script type="module">` |
-| 8 | npm and package.json | `package.json` | express, helmet, cors, pdfkit; scripts start, dev, test, test:slop, seed |
+| 8 | npm and package.json | `package.json` | express, helmet, cors, pdfkit; scripts start, dev, test, test:slop, seed, db:users |
 | 9 | Built-in modules (fs, path, events, crypto, util) | `release.js`, `report.js`, `payments.js`, `auth.js`, `routes/requests.js` | `fs`, `path.join`, `EventEmitter`, `crypto.randomUUID()`, `crypto.createHmac()`, `crypto.scryptSync()`, `util.promisify` |
 | 10 | Web server, HTTP methods, REST, JSON | `src/app.js`, `src/server.js`, `src/routes/` | `createApp()`; GET/POST/PUT/DELETE in `routes/requests.js`; JSON responses with status codes 200/201/204/400/401/403/404/409/503 |
 | 11 | Middleware (built-in, custom, third-party, error-handling) | `src/app.js`, `src/middleware/` | built-in `express.json`, `express.static`; custom `logger`, `loadSession`, `requireRole`; third-party `helmet`, `cors`; error-handling `errorHandler(err, req, res, next)` |
@@ -170,6 +170,7 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message" }`.
 | POST | `/api/payments/webhook` | HitPay webhook (signature checked) | HitPay |
 | GET | `/api/release-log` | Release log | Secretary, Captain |
 | GET | `/api/reports/:month` · `/api/reports/:month/csv` · `/api/reports/:month/pdf` | Monthly report / CSV download / PDF download | Captain |
+| GET | `/api/residents/recent` | Newest 10 resident accounts (id, name, email, registered, requests; no password hash) | Captain |
 | GET | `/api/staff` | Staff overview | Captain |
 | GET | `/api/holidays?year=` · `/api/holidays/next-working-day?date=` | PH holidays / earliest claim date | Anyone |
 | GET | `/api/health` | Health check | Anyone |
@@ -221,6 +222,7 @@ Then open http://localhost:3000 (always through the server, not by double-clicki
 | `npm start` | Installs packages and starts the server |
 | `npm run dev` | Starts with auto-restart and reads `.env` |
 | `npm run seed` | Wipes the database and adds fresh sample data |
+| `npm run db:users` | Shows the newest accounts in the SQLite `users` table (no password hashes); add a number for more, e.g. `npm run db:users -- 25` |
 | `npm test` | Runs all tests |
 | `npm run test:slop` | Runs our rules against the AI slop version (failures expected) |
 
@@ -286,7 +288,7 @@ Save the output (PowerShell, keeps the file readable on GitHub):
 npm test | Out-File -Encoding utf8 docs/test-results.txt
 ```
 
-What the tests cover (102 tests, all passing):
+What the tests cover (103 tests, all passing):
 
 - `test/requests.test.js`: `validateRequest()`, `computeFee()` and `canTransition()`, each with a positive, negative and boundary case.
 - `test/queue.test.js`: `nextQueueNumber()`, including the first number of a new day resetting to 001.
@@ -331,7 +333,7 @@ We asked an AI tool, with one short prompt each, for a resident dashboard and a 
 | Accessibility | `alert()` pop-ups block the page; no skip link; no ARIA labels | Labels on every field, skip link, focus outline, text status badges, keyboard-friendly dialog |
 | Responsiveness | Bootstrap grid; wide tables only scroll sideways on phones | Tables become stacked cards under 640px; checked on a 390px screen |
 | Performance | Bootstrap CSS and icons from a CDN | One small CSS file; outside API results cached |
-| Tests | None | 102 automated tests |
+| Tests | None | 103 automated tests |
 | Documentation | None | This README, Architecture page, comments |
 
 **Same rules on both versions** (`npm run test:slop`, saved in [docs/ai-slop-test-results.txt](docs/ai-slop-test-results.txt)): the slop version **fails 9 of 10** checks: wrong clearance fee (₱50), six document types instead of three, fee taken from the browser, queue number not resetting per day, duplicate numbers across browsers, submit faked with `setTimeout`, no status workflow, hard-coded dashboard queue number, and `alert()` for errors. It passes one: user text is not put into `innerHTML`.
