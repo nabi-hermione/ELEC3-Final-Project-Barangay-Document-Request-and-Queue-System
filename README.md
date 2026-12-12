@@ -2,14 +2,6 @@
 
 A web system where residents request barangay documents online, pay fees in test mode, get a daily queue number, and track their request until the document is released.
 
-> ELEC3 Final Project · Case Study CS-01. All names and records are fake. Payments run in HitPay sandbox mode, so no real money is charged.
-
----
-
-## Title and Live Link
-
-**Barangay Document Request and Queue System**
-
 - **Live URL:** https://barangay-document-request-and-queueing.onrender.com
 - **Architecture page:** `/architecture` on the live site, or open [docs/architecture.html](docs/architecture.html)
 - **AI slop comparison page:** `/compare` on the live site
@@ -17,9 +9,6 @@ A web system where residents request barangay documents online, pay fees in test
 Residents submit requests for a **Barangay Clearance**, **Certificate of Residency** or **Certificate of Indigency**, receive a daily queue number, pay the fee online (test mode), and follow the status of their request until it is released. The project is built with **Node.js and Express**, stores records in **SQLite**, and is deployed on **Render**.
 
 ---
-
-## Problem and Users
-
 ### Problem Statement
 
 **Residents** usually have to go to the barangay hall to request a document, line up without knowing their place in the queue, and come back several times to check whether the document is ready.
@@ -204,7 +193,15 @@ How each service is written: built-in `fetch`, `AbortSignal.timeout(5000)`, a `r
 - **Free documents:** The Certificate of Indigency skips payment; the secretary marks it ready.
 - **Code:** `src/services/payments.js`, `src/routes/requests.js` (`/pay`), `src/routes/payments.js` (webhook)
 
-Proof screenshots: pay button, test checkout, paid record with reference number, and our API response (ilagay dito).
+Proof screenshots of the HitPay test payment:
+
+| Pay button | HitPay test checkout |
+|---|---|
+| ![Pay button on the resident page](docs/screenshots/payment-pay-button.png) | ![HitPay test checkout page](docs/screenshots/HitPay-test-checkout-page.png) |
+
+| Paid record with reference number | Our API response |
+|---|---|
+| ![Paid record in HitPay](docs/screenshots/HitPay-paid-record.png) | ![API response with payment status paid](docs/screenshots/payment-api-response.png) |
 
 ---
 
