@@ -4,24 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My requests · Barangay e-Documents</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="/resident.html">Barangay San Isidro e-Documents</a>
+    <a class="brand" href="/resident.html"><img class="logo" src="/img/logo.svg" alt="" width="40" height="40"><span class="brand-text"><span class="brand-name">Barangay San Isidro</span><span class="brand-sub">e-Documents</span></span></a>
     <nav><span id="who"></span><button id="logout" class="secondary" type="button">Log out</button></nav>
   </header>
   <main id="main">
-    <h1>Resident</h1>
+    <div class="page-head">
+      <p class="eyebrow">Resident</p>
+      <h1>My document requests</h1>
+      <p class="lead">Request a document, check your queue number, and pay when the secretary marks your request for payment.</p>
+    </div>
     <div id="page-message" class="message" aria-live="polite"></div>
 
     <div class="grid">
       <section class="card" aria-labelledby="queue-title">
         <h2 id="queue-title">My queue number today</h2>
         <div id="queue-message" class="message" aria-live="polite"></div>
-        <p id="queue-number" class="queue-number"></p>
-        <p id="queue-detail" class="hint"></p>
+        <div class="ticket">
+          <p class="ticket-label">Your number</p>
+          <p id="queue-number" class="queue-number"></p>
+          <p id="queue-detail" class="hint"></p>
+        </div>
+        <p class="hint">Wait for your number to be called at the barangay hall. The secretary updates the status of each request below.</p>
       </section>
 
       <section class="card" aria-labelledby="form-title">
@@ -62,6 +71,7 @@
       </div>
     </section>
   </main>
+  <footer class="site">Barangay San Isidro e-Documents · Online document requests and queue · Payments run in test mode</footer>
   <script type="module" src="/js/resident.js"></script>
 </body>
 </html>

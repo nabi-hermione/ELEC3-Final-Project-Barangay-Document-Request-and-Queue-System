@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Claim stub · Barangay e-Documents</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="/resident.html">Barangay San Isidro e-Documents</a>
+    <a class="brand" href="/resident.html"><img class="logo" src="/img/logo.svg" alt="" width="40" height="40"><span class="brand-text"><span class="brand-name">Barangay San Isidro</span><span class="brand-sub">e-Documents</span></span></a>
     <nav><a href="/resident.html">Back to my requests</a><span id="who"></span><button id="logout" class="secondary" type="button">Log out</button></nav>
   </header>
-  <main>
+  <main id="main">
     <section class="card stub" aria-labelledby="stub-title">
       <h1 id="stub-title">Claim stub</h1>
       <div id="message" class="message" aria-live="polite"></div>
@@ -31,6 +33,7 @@
       </div>
     </section>
   </main>
+  <footer class="site">Barangay San Isidro e-Documents · Online document requests and queue · Payments run in test mode</footer>
   <script type="module" src="/js/claim.js"></script>
 </body>
 </html>

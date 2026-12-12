@@ -4,16 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Captain · Barangay e-Documents</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="/captain.html">Barangay San Isidro e-Documents</a>
+    <a class="brand" href="/captain.html"><img class="logo" src="/img/logo.svg" alt="" width="40" height="40"><span class="brand-text"><span class="brand-name">Barangay San Isidro</span><span class="brand-sub">e-Documents</span></span></a>
     <nav><span id="who"></span><button id="logout" class="secondary" type="button">Log out</button></nav>
   </header>
   <main id="main">
-    <h1>Captain</h1>
+    <div class="page-head">
+      <p class="eyebrow">Barangay captain</p>
+      <h1>Reports and staff</h1>
+      <p class="lead">Choose a month to see how many documents were requested and the fees collected in test mode.</p>
+    </div>
 
     <section class="card" aria-labelledby="report-title">
       <h2 id="report-title">Monthly report</h2>
@@ -22,7 +27,7 @@
           <label for="month">Month</label>
           <input id="month" type="month" required>
         </div>
-        <div class="actions"><button type="submit">Show report</button><a id="csv" class="button secondary" href="#" download>Download CSV</a></div>
+        <div class="actions"><button type="submit">Show report</button><a id="csv" class="button secondary" href="#" download>Download CSV</a><a id="pdf" class="button secondary" href="#" download>Download PDF</a></div>
       </form>
       <div id="report-message" class="message" aria-live="polite"></div>
       <div id="report" hidden>
@@ -40,7 +45,7 @@
     <section class="card" aria-labelledby="staff-title">
       <h2 id="staff-title">Staff overview</h2>
       <div id="staff-message" class="message" aria-live="polite"></div>
-      <div class="table-wrap">
+      <div class="table-wrap scroll" tabindex="0" aria-label="Staff table">
         <table>
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Documents released</th></tr></thead>
           <tbody id="staff-rows"></tbody>
@@ -48,6 +53,7 @@
       </div>
     </section>
   </main>
+  <footer class="site">Barangay San Isidro e-Documents · Online document requests and queue · Payments run in test mode</footer>
   <script type="module" src="/js/captain.js"></script>
 </body>
 </html>

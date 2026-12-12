@@ -4,28 +4,59 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Barangay Document Request and Queue System</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="/">Barangay San Isidro e-Documents</a>
-    <nav><a href="/login.html">Log in</a><a href="/register.html">Register</a><a href="/architecture">Architecture</a><a href="/compare">AI slop comparison</a></nav>
+    <a class="brand" href="/"><img class="logo" src="/img/logo.svg" alt="" width="40" height="40"><span class="brand-text"><span class="brand-name">Barangay San Isidro</span><span class="brand-sub">e-Documents</span></span></a>
+    <nav><a href="/" aria-current="page">Home</a><a href="/architecture">Architecture</a><a href="/compare">AI slop comparison</a><a href="/login.html">Log in</a><a class="nav-cta" href="/register.html">Register</a></nav>
   </header>
-  <main>
-    <h1>Request barangay documents online</h1>
+  <main id="main">
+    <section class="intro" aria-labelledby="intro-title">
+      <div>
+        <p class="eyebrow">Barangay hall services online</p>
+        <h1 id="intro-title">Request barangay documents without the long line</h1>
+        <p class="lead">Residents can request a Barangay Clearance, Certificate of Residency or Certificate of Indigency,
+          get a queue number, pay online (test mode), and claim the document at the barangay hall with a QR claim stub.</p>
+        <div class="actions"><a class="button" href="/register.html">Create a resident account</a><a class="button secondary" href="/login.html">Log in</a></div>
+      </div>
+      <div class="intro-panel">
+        <p class="fees-title">Documents and fees</p>
+        <ul class="fees">
+          <li><span>Barangay Clearance</span><strong>₱100</strong></li>
+          <li><span>Certificate of Residency</span><strong>₱50</strong></li>
+          <li><span>Certificate of Indigency</span><strong>Free</strong></li>
+        </ul>
+        <p class="hint">Bring one valid ID when you claim your document.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ol class="steps">
+        <li><strong>Request</strong><span>Choose the document and write its purpose.</span></li>
+        <li><strong>Get a queue number</strong><span>Your number for today appears right away.</span></li>
+        <li><strong>Pay (if needed)</strong><span>The secretary checks your request, then the Pay button appears.</span></li>
+        <li><strong>Claim</strong><span>Show your claim stub QR and an ID at the barangay hall.</span></li>
+      </ol>
+    </section>
+
     <div class="grid">
-      <section class="card">
-        <h2>Residents</h2>
-        <p>Request a Barangay Clearance, Certificate of Residency or Certificate of Indigency, get a queue number, pay online (test mode), and show your claim stub QR at the barangay hall.</p>
+      <section class="card" aria-labelledby="res-title">
+        <h2 id="res-title">Residents</h2>
+        <p>Track every request and its status in one place. You can edit or cancel a request while it is still submitted.</p>
         <div class="actions"><a class="button" href="/register.html">Create an account</a><a class="button secondary" href="/login.html">Log in</a></div>
       </section>
-      <section class="card">
-        <h2>Barangay staff</h2>
+      <section class="card" aria-labelledby="staff-title">
+        <h2 id="staff-title">Barangay staff</h2>
         <p>The secretary manages today's queue and releases documents. The captain sees the monthly report and staff overview.</p>
         <div class="actions"><a class="button secondary" href="/login.html">Staff log in</a></div>
       </section>
     </div>
   </main>
+  <footer class="site">Barangay San Isidro e-Documents · Online document requests and queue · Payments run in test mode</footer>
   <script type="module" src="/js/index.js"></script>
 </body>
 </html>
