@@ -30,6 +30,8 @@ const psgcFetch = mock.fn(async (url) => {
   return data ? Response.json(data) : new Response('Not found', { status: 404 });
 });
 
+const sendReadyEmail = mock.fn(async () => ({ messageId: 'msg-1' }));
+
 const getHolidays = mock.fn(async (year) => [{ date: `${year}-12-25`, name: 'Christmas Day', national: true }]);
 
 // tiny client that keeps the login cookie, like a browser
@@ -76,6 +78,7 @@ before(async () => {
     fetchQrPng,
     getHolidays,
     psgcFetch,
+    sendReadyEmail,
     releaseLogFile: path.join(folder, 'release.jsonl'),
     reportDir: path.join(folder, 'reports'),
   });
@@ -271,6 +274,48 @@ describe('payments (HitPay mocked)', () => {
     const after = (await resident('GET', `/api/requests/${created.id}`)).data;
     assert.equal(after.status, 'ready');
     assert.equal(after.payment.reference, 'PAY-123');
+    // the paid webhook also emails the resident
+    assert.equal(sendReadyEmail.mock.calls.at(-1).arguments[0].request.queueNumber, created.queueNumber);
+  });
+});
+
+describe('ready for release email (Resend mocked)', () => {
+  const free = { ...goodRequest, docType: 'indigency' };
+
+  test('marking a free document ready emails the resident', async () => {
+    sendReadyEmail.mock.resetCalls();
+    process.env.APP_URL = 'https://app.example';
+    after(() => { delete process.env.APP_URL; });
+    const resident = await loginAs('resident');
+    const created = (await resident('POST', '/api/requests', free)).data;
+    const secretary = await loginAs('secretary');
+    const res = await secretary('PUT', `/api/requests/${created.id}/status`, { status: 'ready' });
+    assert.equal(res.data.status, 'ready');
+    assert.equal(sendReadyEmail.mock.callCount(), 1);
+    const arg = sendReadyEmail.mock.calls[0].arguments[0];
+    assert.equal(arg.to.email, 'resident1@example.com');
+    assert.equal(arg.request.queueNumber, created.queueNumber);
+    assert.equal(arg.claimUrl, `https://app.example/claim.html?id=${created.id}`);
+  });
+
+  test('other status changes do not send an email', async () => {
+    sendReadyEmail.mock.resetCalls();
+    const resident = await loginAs('resident');
+    const created = (await resident('POST', '/api/requests', goodRequest)).data;
+    const secretary = await loginAs('secretary');
+    await secretary('PUT', `/api/requests/${created.id}/status`, { status: 'for_payment' });
+    assert.equal(sendReadyEmail.mock.callCount(), 0);
+  });
+
+  test('a failing email service never blocks or undoes the status change', async () => {
+    const { EmailServiceError } = await import('../src/services/email.js');
+    sendReadyEmail.mock.mockImplementationOnce(async () => { throw new EmailServiceError('The email service took too long.'); });
+    const resident = await loginAs('resident');
+    const created = (await resident('POST', '/api/requests', free)).data;
+    const secretary = await loginAs('secretary');
+    const res = await secretary('PUT', `/api/requests/${created.id}/status`, { status: 'ready' });
+    assert.equal(res.status, 200);
+    assert.equal((await resident('GET', `/api/requests/${created.id}`)).data.status, 'ready');
   });
 });
 

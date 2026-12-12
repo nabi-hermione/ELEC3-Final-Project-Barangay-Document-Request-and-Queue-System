@@ -48,9 +48,9 @@ export function createApp(db, deps = {}) {
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRoutes(db));
   app.use('/api/requests', requestRoutes(db, {
-    createInvoice, fetchQrPng: deps.fetchQrPng, releaseLogFile: deps.releaseLogFile,
+    createInvoice, fetchQrPng: deps.fetchQrPng, releaseLogFile: deps.releaseLogFile, sendReadyEmail: deps.sendReadyEmail,
   }));
-  app.use('/api/payments', paymentRoutes(db));
+  app.use('/api/payments', paymentRoutes(db, { sendReadyEmail: deps.sendReadyEmail }));
   app.use('/api/reports', reportRoutes(db, { reportDir: deps.reportDir }));
   app.use('/api/holidays', holidayRoutes({ getHolidays: deps.getHolidays }));
   app.use('/api/psgc', psgcRoutes({ fetchFn: deps.psgcFetch }));

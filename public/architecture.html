@@ -181,7 +181,7 @@
         <div class="box"><strong>Express app <span class="s live">Live</span></strong><small><code>app.js</code>, <code>server.js</code></small></div>
         <div class="box"><strong>Middleware <span class="s live">Live</span></strong><small>helmet, cors, <code>express.json</code>, logger, sessions + role checks, error handler</small></div>
         <div class="box"><strong>Routes and controllers <span class="s live">Live</span></strong><small><code>routes/</code>: auth, requests, payments, reports, staff, holidays, psgc</small></div>
-        <div class="box"><strong>Services <span class="s live">Live</span></strong><small>requests (rules, fees), queue, release, report, reportPdf (pdfkit), payments, qr, holidays, psgc, auth</small></div>
+        <div class="box"><strong>Services <span class="s live">Live</span></strong><small>requests (rules, fees), queue, release, report, reportPdf (pdfkit), payments, qr, holidays, psgc, email, auth</small></div>
       </div>
     </section>
     <div class="arrow">SQL queries (<code>node:sqlite</code>) · file writes (<code>fs</code>)</div>
@@ -205,7 +205,7 @@
         <div class="box"><strong>goQR <span class="s live">Live</span></strong><small>Claim stub QR image, no key, cached</small></div>
         <div class="box"><strong>Nager.Date v4 <span class="s live">Live</span></strong><small>PH holidays for the claim date, no key, cached per year</small></div>
         <div class="box"><strong>PSGC <span class="s live">Live</span></strong><small>Province, city and barangay picker on the request form, no key, cached per place</small></div>
-        <div class="box"><strong>Resend or Brevo <span class="s planned">Planned</span></strong><small>"Ready for release" email</small></div>
+        <div class="box"><strong>Resend email <span class="s live">Live</span></strong><small>"Ready for release" email to the resident when the request becomes ready (secretary or paid webhook). Needs <code>RESEND_API_KEY</code>. Without our own domain, Resend only sends to the account owner's email, so the demo uses that address. A failed email never blocks the status change</small></div>
       </div>
     </section>
   </div>
@@ -256,10 +256,9 @@
     <li><div class="box"><strong>4. Live link <span class="s live">Live</span></strong><small><a href="https://barangay-document-request-and-queueing.onrender.com">barangay-document-request-and-queueing.onrender.com</a>. <code>APP_URL</code> is set to this URL so HitPay can send the resident back</small></div></li>
   </ol>
 
-  <h2>Not built yet</h2>
+  <h2>Limits to know</h2>
   <div class="card note">
-    <p>The "ready for release" email is
-    <span class="s planned">Planned</span>. HitPay is <span class="s simulated">Simulated</span> only: it runs on the sandbox key, so no real money moves. Sessions are kept in memory, so everyone is logged out when the server restarts.</p>
+    <p>HitPay is <span class="s simulated">Simulated</span> only: it runs on the sandbox key, so no real money moves. Sessions are kept in memory, so everyone is logged out when the server restarts.</p>
   </div>
 
   <h2>Routes at a glance</h2>
