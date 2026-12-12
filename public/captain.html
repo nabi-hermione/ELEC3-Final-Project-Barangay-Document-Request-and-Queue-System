@@ -42,6 +42,19 @@
       </div>
     </section>
 
+    <section class="card" aria-labelledby="residents-title">
+      <h2 id="residents-title">Newest resident accounts</h2>
+      <p class="hint">The last 10 accounts in the <code>users</code> table (SQLite). Register a new resident, then press Refresh to see it here.</p>
+      <div class="actions"><button type="button" id="refresh-residents" class="secondary">Refresh</button></div>
+      <div id="residents-message" class="message" aria-live="polite"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Registered</th><th>Requests</th></tr></thead>
+          <tbody id="resident-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="staff-title">
       <h2 id="staff-title">Staff overview</h2>
       <div id="staff-message" class="message" aria-live="polite"></div>

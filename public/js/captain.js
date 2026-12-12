@@ -1,5 +1,5 @@
 import {
-  api, DOC_LABELS, esc, labelCells, loadTable, peso, requireUser, setMessage, STATUS_LABELS, clearMessage,
+  api, DOC_LABELS, esc, labelCells, loadTable, peso, requireUser, setMessage, shortDate, STATUS_LABELS, clearMessage,
 } from './common.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -44,11 +44,21 @@ $('#month-form').addEventListener('submit', (event) => {
   loadReport();
 });
 
+// created_at is saved by SQLite in UTC ("YYYY-MM-DD HH:MM:SS"), so add the Z before showing local time
+const residentRow = (u) => `<tr><td>${u.id}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
+  <td>${esc(shortDate(`${u.createdAt.replace(' ', 'T')}Z`))}</td><td>${u.requests}</td></tr>`;
+const loadResidents = () => loadTable({
+  url: '/api/residents/recent', body: $('#resident-rows'), message: $('#residents-message'),
+  emptyText: 'No resident accounts yet.', row: residentRow,
+});
+$('#refresh-residents').addEventListener('click', loadResidents);
+
 const staffRow = (s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${s.released}</td></tr>`;
 
 if (await requireUser('captain')) {
   await Promise.all([
     loadReport(),
+    loadResidents(),
     loadTable({ url: '/api/staff', body: $('#staff-rows'), message: $('#staff-message'), emptyText: 'No staff accounts yet.', row: staffRow }),
   ]);
 }

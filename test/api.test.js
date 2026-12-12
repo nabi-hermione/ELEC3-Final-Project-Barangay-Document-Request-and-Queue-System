@@ -339,6 +339,22 @@ describe('captain', () => {
     assert.equal((await captain('GET', '/api/reports/2026-13x')).status, 400);
   });
 
+  test('newest resident accounts: a new registration shows first, without the password hash', async () => {
+    const newcomer = client();
+    const email = `demo${Date.now()}@example.com`;
+    assert.equal((await newcomer('POST', '/api/auth/register', { name: 'Demo Resident', email, password: 'DemoPass123' })).status, 201);
+    const captain = await loginAs('captain');
+    const res = await captain('GET', '/api/residents/recent');
+    assert.equal(res.status, 200);
+    assert.ok(res.data.length <= 10);
+    assert.equal(res.data[0].email, email);
+    assert.equal(res.data[0].requests, 0);
+    assert.equal(res.data[0].password_hash, undefined);
+    assert.equal(res.data[0].passwordHash, undefined);
+    const resident = await loginAs('resident');
+    assert.equal((await resident('GET', '/api/residents/recent')).status, 403);
+  });
+
   test('empty month gives a zero report (boundary)', async () => {
     const captain = await loginAs('captain');
     const res = await captain('GET', '/api/reports/2000-01');
