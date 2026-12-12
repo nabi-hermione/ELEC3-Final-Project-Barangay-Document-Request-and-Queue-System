@@ -26,6 +26,38 @@
         <label for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="password-hint">
         <p id="password-hint" class="hint">At least 8 characters.</p>
+        <fieldset class="address-picker" id="address-picker">
+          <legend>Address</legend>
+          <p class="hint">Pick your place from the list (from PSGC, the official list of Philippine places), then add your house number and street. We fill this in on every request, so you do not have to type it again.</p>
+          <div class="picker-grid">
+            <div>
+              <label for="province">Province</label>
+              <select id="province" disabled>
+                <option value="">Loading provinces...</option>
+              </select>
+            </div>
+            <div>
+              <label for="city">City / Municipality</label>
+              <select id="city" disabled>
+                <option value="">Pick a province</option>
+              </select>
+            </div>
+            <div>
+              <label for="barangay">Barangay</label>
+              <select id="barangay" disabled>
+                <option value="">Pick a city</option>
+              </select>
+            </div>
+            <div>
+              <label for="street">House no. and street</label>
+              <input id="street" autocomplete="address-line1" placeholder="e.g. 12 Rizal St.">
+            </div>
+          </div>
+          <div id="psgc-message" class="message" aria-live="polite"></div>
+          <label for="address">Full address</label>
+          <input id="address" autocomplete="street-address" required aria-describedby="address-hint">
+          <p id="address-hint" class="hint">Filled in from the lists above. You can still edit it.</p>
+        </fieldset>
         <div id="message" class="message" aria-live="polite"></div>
         <div class="actions"><button type="submit">Register</button></div>
       </form>

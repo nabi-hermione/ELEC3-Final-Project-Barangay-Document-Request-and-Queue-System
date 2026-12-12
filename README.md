@@ -2,14 +2,6 @@
 
 A web system where residents request barangay documents online, pay fees in test mode, get a daily queue number, and track their request until the document is released.
 
-> ELEC3 Final Project · Case Study CS-01. All names and records are fake. Payments run in HitPay sandbox mode, so no real money is charged.
-
----
-
-## 1. Title and Live Link
-
-**Barangay Document Request and Queue System**
-
 - **Live URL:** https://barangay-document-request-and-queueing.onrender.com
 - **Architecture page:** `/architecture` on the live site, or open [docs/architecture.html](docs/architecture.html)
 - **AI slop comparison page:** `/compare` on the live site
@@ -17,8 +9,6 @@ A web system where residents request barangay documents online, pay fees in test
 Residents submit requests for a **Barangay Clearance**, **Certificate of Residency** or **Certificate of Indigency**, receive a daily queue number, pay the fee online (test mode), and follow the status of their request until it is released. The project is built with **Node.js and Express**, stores records in **SQLite**, and is deployed on **Render**.
 
 ---
-
-## 2. Problem and Users
 
 ### Problem Statement
 
@@ -47,17 +37,17 @@ This project gives residents an online request process and gives staff one place
 
 ---
 
-## 3. Features
+## Features
 
 | # | Feature | Where |
 |---|---|---|
-| 1 | **Online request form** with validation in the page and on the server; edit or cancel while still submitted (with confirmation) | Resident page |
+| 1 | **Online request form** with validation in the page and on the server; edit or cancel while still submitted (with confirmation); **address picker** (province, city or municipality, barangay) from PSGC | Resident page |
 | 2 | **My requests with status**: submitted, for payment, ready, released; invalid status jumps are blocked | Resident page |
 | 3 | **Daily queue number** like `2026-12-11-007`, resetting every day; secretary sees today's queue | Resident and Secretary pages |
 | 4 | **Release log** (who released, when, document, receiver) and **monthly report** with CSV and PDF download | Secretary and Captain pages |
 | 5 | **Online payment (test mode)** through HitPay sandbox; free documents skip payment | Resident page |
 | 6 | **Claim stub with QR code** (goQR) and the earliest claim date, skipping weekends and holidays (Nager.Date) | Claim stub page |
-| 7 | **Login and register** with clear error messages; each role only sees its own pages | All pages |
+| 7 | **Login and register** with clear error messages; residents pick their address (PSGC) when they register, and it fills in every request; each role only sees its own pages | All pages |
 | 8 | **Staff overview** for the captain | Captain page |
 
 Every page shows a loading message, an error message and an empty message ("No requests yet."). Pages work on a phone, in light and dark mode, and with the keyboard.
@@ -88,7 +78,7 @@ Every page shows a loading message, an error message and an empty message ("No r
 
 ---
 
-## 4. Tech Stack
+## Tech Stack
 
 | Technology | Purpose |
 |---|---|
@@ -100,12 +90,12 @@ Every page shows a loading message, an error message and an empty message ("No r
 | pdfkit | Makes the monthly report PDF (`src/services/reportPdf.js`) |
 | node:test, node:assert/strict | Built-in test runner |
 | HitPay (sandbox) | Test-mode payments |
-| goQR, Nager.Date | External APIs (claim stub QR, Philippine holidays) |
+| goQR, Nager.Date, PSGC | External APIs (claim stub QR, Philippine holidays, address picker) |
 | Render (free tier) | Hosting |
 
 ---
 
-## 5. Architecture
+## Architecture
 
 The full Architecture page, with a status legend (Live, Inactive, Simulated, Planned), every layer, three numbered flows and the deploy steps, is at **`/architecture`** and saved as [docs/architecture.html](docs/architecture.html).
 
@@ -125,12 +115,12 @@ flowchart TB
 | Presentation | HTML pages and `public/js/` (one script per page, shared `common.js`) |
 | API | Express routes in `src/routes/` that return JSON |
 | Middleware | helmet, cors, `express.json`, `express.static`, logger, sessions and role checks, error handler |
-| Services | Business rules in `src/services/`: validation, fees, status workflow, queue numbers, payments, release log, reports, QR, holidays, passwords |
+| Services | Business rules in `src/services/`: validation, fees, status workflow, queue numbers, payments, release log, reports, QR, holidays, PSGC addresses, passwords |
 | Data | SQLite tables in `src/db/index.js`, plus the release log file and CSV reports in `data/`; PDF reports are made in memory and sent as a download |
 
 ---
 
-## 6. Course Topics Used in the Code
+## Course Topics Used in the Code
 
 | # | Topic | File | Function or where |
 |---|---|---|---|
@@ -149,13 +139,13 @@ flowchart TB
 
 ---
 
-## 7. RESTful API Endpoints
+## RESTful API Endpoints
 
 All endpoints return JSON. Errors look like `{ "error": "Friendly message" }`.
 
 | Method | Endpoint | Description | Who can use it |
 |---|---|---|---|
-| POST | `/api/auth/register` | Create a resident account | Anyone |
+| POST | `/api/auth/register` | Create a resident account (name, email, password, address) | Anyone |
 | POST | `/api/auth/login` · `/api/auth/logout` | Log in / log out (HttpOnly session cookie) | Anyone |
 | GET | `/api/auth/me` | Current user | Logged in |
 | GET | `/api/requests?status=&date=` | List requests (residents get only their own) | Logged in |
@@ -170,14 +160,15 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message" }`.
 | POST | `/api/payments/webhook` | HitPay webhook (signature checked) | HitPay |
 | GET | `/api/release-log` | Release log | Secretary, Captain |
 | GET | `/api/reports/:month` · `/api/reports/:month/csv` · `/api/reports/:month/pdf` | Monthly report / CSV download / PDF download | Captain |
-| GET | `/api/residents/recent` | Newest 10 resident accounts (id, name, email, registered, requests; no password hash) | Captain |
+| GET | `/api/residents/recent` | Newest 10 resident accounts (id, name, email, address, registered, requests; no password hash) | Captain |
 | GET | `/api/staff` | Staff overview | Captain |
 | GET | `/api/holidays?year=` · `/api/holidays/next-working-day?date=` | PH holidays / earliest claim date | Anyone |
+| GET | `/api/psgc/provinces` · `/api/psgc/provinces/:code/cities` · `/api/psgc/cities/:code/barangays` | Address picker lists (PSGC) | Anyone |
 | GET | `/api/health` | Health check | Anyone |
 
 ---
 
-## 8. External APIs and Payments
+## External APIs and Payments
 
 ### External APIs
 
@@ -185,11 +176,13 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message" }`.
 |---|---|---|---|---|---|
 | goQR | https://goqr.me/api/ | QR code on the claim stub | No | Live | `src/services/qr.js` → `GET /api/requests/:id/qr` |
 | Nager.Date (v4) | https://nagerholidays.com/api | Skip Philippine holidays when showing the claim date; upcoming holidays on the secretary page | No | Live | `src/services/holidays.js` → `GET /api/holidays` |
-| PSGC | https://psgc.gitlab.io/api/ | Province, city and barangay picker for addresses | No | Planned | — |
+| PSGC | https://psgc.gitlab.io/api/ | Province, city or municipality, and barangay picker on the request form | No | Live | `src/services/psgc.js` → `GET /api/psgc/provinces`, `/api/psgc/provinces/:code/cities`, `/api/psgc/cities/:code/barangays` |
 
-How each service is written: built-in `fetch`, `AbortSignal.timeout(5000)`, a `response.ok` check and a separate message for rate limits (429), all inside `try...catch`. Results are cached (QR per claim stub, holidays per year). The browser only calls our own `/api` routes. When a service is down, the page shows a friendly message and the system keeps working.
+How each service is written: built-in `fetch`, `AbortSignal.timeout(5000)`, a `response.ok` check and a separate message for rate limits (429), all inside `try...catch`. Results are cached (QR per claim stub, holidays per year, PSGC lists per place). The browser only calls our own `/api` routes. When a service is down, the page shows a friendly message and the system keeps working.
 
 > Nager.Date's old v3 endpoints (`date.nager.at/api/v3`) end on 31 January 2027, so we use v4. The base URL is in `HOLIDAYS_API_URL`.
+
+> PSGC: Metro Manila has no province, so the picker lists it as "Metro Manila (NCR)" and loads its cities from `/regions/130000000/cities-municipalities.json`. The picker only fills in the address box; the request still saves the address as one line of text. If PSGC is down, the page says so and the resident types the address by hand.
 
 ### Payments (Test Mode)
 
@@ -203,7 +196,7 @@ Proof screenshots: pay button, test checkout, paid record with reference number,
 
 ---
 
-## 9. Installation and Running
+## Installation and Running
 
 Requires **Node.js 22.13 or newer** (`node -v`).
 
@@ -230,7 +223,7 @@ Then open http://localhost:3000 (always through the server, not by double-clicki
 
 ---
 
-## 10. Environment Variables
+## Environment Variables
 
 | Variable | Description | Example |
 |---|---|---|
@@ -241,17 +234,18 @@ Then open http://localhost:3000 (always through the server, not by double-clicki
 | `HITPAY_BASE_URL` | HitPay API base URL | `https://api.sandbox.hit-pay.com` |
 | `DB_PATH` | SQLite file (optional) | `data/barangay.db` |
 | `HOLIDAYS_API_URL` | Nager.Date v4 base URL (optional) | `https://nagerholidays.com/api/v4/Holidays` |
+| `PSGC_API_URL` | PSGC base URL (optional) | `https://psgc.gitlab.io/api` |
 | `NODE_ENV` | Set to `production` on Render (turns on HTTPS-only headers and secure cookies) | `production` |
 
 Real values go in `.env` only. It is listed in `.gitignore`, so it is never committed.
 
 ---
 
-## 11. Database and Sample Data
+## Database and Sample Data
 
 | Table | Columns |
 |---|---|
-| `users` | id, name, email (unique), password_hash (scrypt), role (resident / secretary / captain), created_at |
+| `users` | id, name, email (unique), password_hash (scrypt), role (resident / secretary / captain), address (residents only), created_at |
 | `requests` | id, user_id → users, full_name, address, doc_type, purpose, fee, status, queue_number (unique), created_at, updated_at |
 | `payments` | id, request_id → requests, invoice_id, checkout_url, amount, status, reference, created_at, updated_at |
 | `release_log` | id, request_id → requests, released_by → users, receiver, released_at |
@@ -262,7 +256,8 @@ Run the seed:
 npm run seed
 ```
 
-- 20 users per role (resident, secretary, captain), with fake names and hashed passwords.
+- 20 users per role (resident, secretary, captain), with fake names and hashed passwords. Residents also get a sample address.
+- An older `data/barangay.db` without `users.address` gets the column added on start, so demo accounts are kept.
 - 30 requests over the last 40 days, 5 of them today, in every status, with matching payments and release log rows.
 - The server re-seeds itself when the database is empty, because Render's free tier resets SQLite on restart.
 
@@ -276,7 +271,7 @@ npm run seed
 
 ---
 
-## 12. Testing
+## Testing
 
 ```bash
 npm test
@@ -288,13 +283,15 @@ Save the output (PowerShell, keeps the file readable on GitHub):
 npm test | Out-File -Encoding utf8 docs/test-results.txt
 ```
 
-What the tests cover (103 tests, all passing):
+What the tests cover (121 tests, all passing):
 
 - `test/requests.test.js`: `validateRequest()`, `computeFee()` and `canTransition()`, each with a positive, negative and boundary case.
 - `test/queue.test.js`: `nextQueueNumber()`, including the first number of a new day resetting to 001.
 - `test/report.test.js`: `buildMonthlyReport()` (including an empty month), `exportReportCsv()`, `generateReportFile()` and `buildReportPdf()` (one-page PDF, empty month, missing report), with resolved and rejected Promise tests; `writeReleaseLog()` error callback.
 - `test/payments.test.js`: `createInvoice()` with HitPay **mocked** using `mock.fn()`, webhook signature checks, and webhook parsing.
-- `test/api.test.js`: every API route through a real HTTP server: register and login errors, role checks, status workflow, release log, payments with HitPay mocked, webhook signature, reports, CSV, PDF, holidays, QR, pages.
+- `test/api.test.js`: every API route through a real HTTP server: register and login errors (including a missing or too-long address), role checks, status workflow, release log, payments with HitPay mocked, webhook signature, reports, CSV, PDF, holidays, PSGC address lists, QR, pages.
+- `test/db.test.js`: an old database gets the new `address` column without losing accounts; seeded requests use the account address.
+- `test/psgc.test.js`: PSGC service with `fetch` mocked: provinces (Metro Manila first), cities, barangays, cache, timeout, 404, 429, bad data, 9-digit code check; `buildAddress()` for the picker.
 - `test/external.test.js`: goQR and Nager.Date services with `fetch` mocked: success, non-200, timeout, rate limit, cache; `nextWorkingDay()` across weekends, Christmas and New Year.
 
 Only the built-in `node:test` and `node:assert/strict` are used. No extra test packages.
@@ -305,7 +302,7 @@ Saved results: [docs/test-results.txt](docs/test-results.txt)
 
 ---
 
-## 13. Deployment
+## Deployment
 
 - **Platform:** Render (free tier), Web Service from the `main` branch
 - **Build command:** `npm install` · **Start command:** `npm start`
@@ -319,7 +316,7 @@ Saved results: [docs/test-results.txt](docs/test-results.txt)
 
 ---
 
-## 14. AI Slop vs. Engineered Comparison
+## AI Slop vs. Engineered Comparison
 
 We asked an AI tool, with one short prompt each, for a resident dashboard and a document request form, and kept the output exactly as it came in `ai-slop/` (with desktop and phone screenshots). It is never deployed. The side-by-side screenshots are on the **Compare page** at `/compare`.
 
@@ -333,7 +330,7 @@ We asked an AI tool, with one short prompt each, for a resident dashboard and a 
 | Accessibility | `alert()` pop-ups block the page; no skip link; no ARIA labels | Labels on every field, skip link, focus outline, text status badges, keyboard-friendly dialog |
 | Responsiveness | Bootstrap grid; wide tables only scroll sideways on phones | Tables become stacked cards under 640px; checked on a 390px screen |
 | Performance | Bootstrap CSS and icons from a CDN | One small CSS file; outside API results cached |
-| Tests | None | 103 automated tests |
+| Tests | None | 121 automated tests |
 | Documentation | None | This README, Architecture page, comments |
 
 **Same rules on both versions** (`npm run test:slop`, saved in [docs/ai-slop-test-results.txt](docs/ai-slop-test-results.txt)): the slop version **fails 9 of 10** checks: wrong clearance fee (₱50), six document types instead of three, fee taken from the browser, queue number not resetting per day, duplicate numbers across browsers, submit faked with `setTimeout`, no status workflow, hard-coded dashboard queue number, and `alert()` for errors. It passes one: user text is not put into `innerHTML`.
@@ -342,16 +339,18 @@ We asked an AI tool, with one short prompt each, for a resident dashboard and a 
 
 ---
 
-## 15. AI Usage Disclosure
+## AI Usage Disclosure
 
-| Tool | What we used it for | What we checked or changed ourselves |
+We used AI tools as assistants during development. The team made the design decisions, applied every change through our own branches and pull requests, ran and tested the system, and deployed it.
+
+| Tool | What we used it for | What we did ourselves |
 |---|---|---|
-| (ilagay dito ang AI tool) | Generating the AI slop dashboard and request form (`ai-slop/`), one prompt each, kept unedited | Nothing, on purpose; used only for the comparison |
-| Claude (Anthropic) | Help writing the Express server, database and seed, pages, goQR and Nager.Date services, Architecture and Compare pages, tests and parts of this README | (ilagay dito: what you reviewed, ran and tested yourselves, and what you changed) |
+| ChatGPT (OpenAI) | Generating the "AI slop" dashboard and request form in `ai-slop/`, one prompt each, kept unedited on purpose | Used it only for the AI slop vs. engineered comparison |
+| Claude (Anthropic) | Coding assistant: suggested and drafted code for the Express server, database and seed, pages and UI theme, external API services (goQR, Nager.Date, PSGC), PDF and CSV reports, tests, and parts of this README; explained errors and Git steps | Chose the features, palette and flows; reviewed and applied the changes in our branches; ran `npm test` and tested every page on desktop and phone; set up HitPay sandbox, `.env` and Render; fixed issues we found while testing |
 
 ---
 
-## 16. Contributors
+## Contributors
 
 | Name | GitHub username | Role |
 |---|---|---|

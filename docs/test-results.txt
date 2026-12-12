@@ -1,707 +1,849 @@
+
+> barangay-docs-queue@0.1.0 test
+> node --test
+
 TAP version 13
-# (node:732) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:1494) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: auth
     # Subtest: register a new resident (positive)
     ok 1 - register a new resident (positive)
       ---
-      duration_ms: 144.016935
+      duration_ms: 210.220866
+      type: 'test'
+      ...
+    # Subtest: register without an address, or with a very long one, is rejected (negative, boundary)
+    ok 2 - register without an address, or with a very long one, is rejected (negative, boundary)
+      ---
+      duration_ms: 147.433571
       type: 'test'
       ...
     # Subtest: register with a short password and bad email shows clear errors (negative)
-    ok 2 - register with a short password and bad email shows clear errors (negative)
+    ok 3 - register with a short password and bad email shows clear errors (negative)
       ---
-      duration_ms: 80.408072
+      duration_ms: 101.241403
       type: 'test'
       ...
     # Subtest: register with an email that already exists (boundary)
-    ok 3 - register with an email that already exists (boundary)
+    ok 4 - register with an email that already exists (boundary)
       ---
-      duration_ms: 77.314856
+      duration_ms: 99.144041
       type: 'test'
       ...
     # Subtest: wrong password gives 401 and /me needs a login
-    ok 4 - wrong password gives 401 and /me needs a login
+    ok 5 - wrong password gives 401 and /me needs a login
       ---
-      duration_ms: 101.748667
+      duration_ms: 135.880001
       type: 'test'
       ...
-    1..4
+    1..5
 ok 1 - auth
   ---
-  duration_ms: 406.664575
+  duration_ms: 697.076766
   type: 'suite'
   ...
 # Subtest: requests
     # Subtest: resident submits a request and gets a queue number and server-side fee
     ok 1 - resident submits a request and gets a queue number and server-side fee
       ---
-      duration_ms: 102.218101
+      duration_ms: 144.677767
       type: 'test'
       ...
     # Subtest: missing purpose is rejected with a clear message
     ok 2 - missing purpose is rejected with a clear message
       ---
-      duration_ms: 109.27425
+      duration_ms: 133.663412
       type: 'test'
       ...
     # Subtest: residents only see their own requests; staff see all
     ok 3 - residents only see their own requests; staff see all
       ---
-      duration_ms: 129.548313
+      duration_ms: 169.7027
       type: 'test'
       ...
     # Subtest: a resident cannot open someone else's request
     ok 4 - a resident cannot open someone else's request
       ---
-      duration_ms: 124.490561
+      duration_ms: 168.726333
       type: 'test'
       ...
     # Subtest: edit and cancel only while submitted
     ok 5 - edit and cancel only while submitted
       ---
-      duration_ms: 100.123583
+      duration_ms: 139.722037
       type: 'test'
       ...
     # Subtest: a resident cannot change status (403)
     ok 6 - a resident cannot change status (403)
       ---
-      duration_ms: 100.259627
+      duration_ms: 143.019815
       type: 'test'
       ...
     1..6
 ok 2 - requests
   ---
-  duration_ms: 666.31903
+  duration_ms: 900.103499
   type: 'suite'
   ...
 # Subtest: status workflow and release
     # Subtest: secretary moves submitted -> for_payment, cannot skip to released
     ok 1 - secretary moves submitted -> for_payment, cannot skip to released
       ---
-      duration_ms: 131.261627
+      duration_ms: 174.005912
       type: 'test'
       ...
     # Subtest: a paid document cannot go straight to ready
     ok 2 - a paid document cannot go straight to ready
       ---
-      duration_ms: 123.753941
+      duration_ms: 169.24393
       type: 'test'
       ...
     # Subtest: release needs a receiver and writes the release log
     ok 3 - release needs a receiver and writes the release log
       ---
-      duration_ms: 102.760684
+      duration_ms: 166.598446
       type: 'test'
       ...
     # Subtest: today's queue lists today's requests in order
     ok 4 - today's queue lists today's requests in order
       ---
-      duration_ms: 97.516091
+      duration_ms: 162.199547
       type: 'test'
       ...
     1..4
 ok 3 - status workflow and release
   ---
-  duration_ms: 455.538246
+  duration_ms: 672.509979
   type: 'suite'
   ...
 # Subtest: payments (HitPay mocked)
     # Subtest: pay creates a test invoice with the amount from the database
     ok 1 - pay creates a test invoice with the amount from the database
       ---
-      duration_ms: 126.694127
+      duration_ms: 187.341596
       type: 'test'
       ...
     # Subtest: pay fails with a friendly message when HitPay is down
     ok 2 - pay fails with a friendly message when HitPay is down
       ---
-      duration_ms: 125.470986
+      duration_ms: 173.411995
       type: 'test'
       ...
     # Subtest: webhook with a good signature marks the request ready; bad signature is refused
     ok 3 - webhook with a good signature marks the request ready; bad signature is refused
       ---
-      duration_ms: 135.806468
+      duration_ms: 181.815224
       type: 'test'
       ...
     1..3
 ok 4 - payments (HitPay mocked)
   ---
-  duration_ms: 388.144976
+  duration_ms: 542.880702
   type: 'suite'
   ...
 # Subtest: claim stub QR
     # Subtest: ready request gives a PNG; submitted request is refused
     ok 1 - ready request gives a PNG; submitted request is refused
       ---
-      duration_ms: 129.505963
+      duration_ms: 170.120327
       type: 'test'
       ...
     # Subtest: QR service down gives 503 with a message
     ok 2 - QR service down gives 503 with a message
       ---
-      duration_ms: 101.750447
+      duration_ms: 133.766951
       type: 'test'
       ...
     1..2
 ok 5 - claim stub QR
   ---
-  duration_ms: 231.377741
+  duration_ms: 304.128724
   type: 'suite'
   ...
 # Subtest: holidays API
     # Subtest: lists holidays and skips Christmas for the claim date
     ok 1 - lists holidays and skips Christmas for the claim date
       ---
-      duration_ms: 76.644302
+      duration_ms: 101.940193
       type: 'test'
       ...
     # Subtest: bad year gives 400; service down gives 503
     ok 2 - bad year gives 400; service down gives 503
       ---
-      duration_ms: 76.506177
+      duration_ms: 103.314906
       type: 'test'
       ...
     1..2
 ok 6 - holidays API
   ---
-  duration_ms: 153.26211
+  duration_ms: 205.484886
+  type: 'suite'
+  ...
+# Subtest: PSGC address API
+    # Subtest: provinces, cities and barangays for the request form
+    ok 1 - provinces, cities and barangays for the request form
+      ---
+      duration_ms: 104.358106
+      type: 'test'
+      ...
+    # Subtest: bad code gives 400, unknown place 404, service down 503
+    ok 2 - bad code gives 400, unknown place 404, service down 503
+      ---
+      duration_ms: 106.229451
+      type: 'test'
+      ...
+    1..2
+ok 7 - PSGC address API
+  ---
+  duration_ms: 210.78138
   type: 'suite'
   ...
 # Subtest: pages
     # Subtest: static pages are served
     ok 1 - static pages are served
       ---
-      duration_ms: 83.525327
+      duration_ms: 120.538017
       type: 'test'
       ...
     # Subtest: architecture page is at /architecture and docs/architecture.html is the same file
     ok 2 - architecture page is at /architecture and docs/architecture.html is the same file
       ---
-      duration_ms: 76.24711
+      duration_ms: 101.926284
       type: 'test'
       ...
     # Subtest: compare page shows screenshots but never serves the slop pages
     ok 3 - compare page shows screenshots but never serves the slop pages
       ---
-      duration_ms: 82.802562
+      duration_ms: 106.03806
       type: 'test'
       ...
     # Subtest: HitPay return URL redirects to the resident page
     ok 4 - HitPay return URL redirects to the resident page
       ---
-      duration_ms: 74.362851
+      duration_ms: 100.578528
       type: 'test'
       ...
     1..4
-ok 7 - pages
+ok 8 - pages
   ---
-  duration_ms: 317.17487
+  duration_ms: 429.398098
   type: 'suite'
   ...
 # Subtest: captain
     # Subtest: monthly report, CSV download and bad month
     ok 1 - monthly report, CSV download and bad month
       ---
-      duration_ms: 157.062944
+      duration_ms: 209.216119
       type: 'test'
       ...
     # Subtest: newest resident accounts: a new registration shows first, without the password hash
     ok 2 - newest resident accounts: a new registration shows first, without the password hash
       ---
-      duration_ms: 151.155135
+      duration_ms: 210.442231
       type: 'test'
       ...
     # Subtest: empty month gives a zero report (boundary)
     ok 3 - empty month gives a zero report (boundary)
       ---
-      duration_ms: 98.367534
+      duration_ms: 136.674968
       type: 'test'
       ...
     # Subtest: staff overview is captain-only
     ok 4 - staff overview is captain-only
       ---
-      duration_ms: 124.09711
+      duration_ms: 175.441618
       type: 'test'
       ...
     1..4
-ok 8 - captain
+ok 9 - captain
   ---
-  duration_ms: 530.858561
+  duration_ms: 732.08644
   type: 'suite'
   ...
 # Subtest: unknown API route gives JSON 404
-ok 9 - unknown API route gives JSON 404
+ok 10 - unknown API route gives JSON 404
   ---
-  duration_ms: 72.825804
+  duration_ms: 99.323619
   type: 'test'
+  ...
+# (node:1495) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: database
+    # Subtest: an old barangay.db without users.address gets the column, and old accounts stay
+    ok 1 - an old barangay.db without users.address gets the column, and old accounts stay
+      ---
+      duration_ms: 13.19734
+      type: 'test'
+      ...
+    # Subtest: seed: residents have an address, staff do not, and requests use the account address
+    ok 2 - seed: residents have an address, staff do not, and requests use the account address
+      ---
+      duration_ms: 108.798041
+      type: 'test'
+      ...
+    1..2
+ok 11 - database
+  ---
+  duration_ms: 122.755678
+  type: 'suite'
   ...
 # Subtest: goQR service (fetch mocked)
     # Subtest: success: returns the PNG bytes and sends the text in the URL
     ok 1 - success: returns the PNG bytes and sends the text in the URL
       ---
-      duration_ms: 26.581959
+      duration_ms: 20.623254
       type: 'test'
       ...
     # Subtest: failure: a non-200 answer rejects with a friendly error
     ok 2 - failure: a non-200 answer rejects with a friendly error
       ---
-      duration_ms: 0.576758
+      duration_ms: 0.69999
       type: 'test'
       ...
     # Subtest: failure: timeout or no network rejects with a friendly error
     ok 3 - failure: timeout or no network rejects with a friendly error
       ---
-      duration_ms: 0.177826
+      duration_ms: 0.331422
       type: 'test'
       ...
     # Subtest: rate limit (429) gets its own message
     ok 4 - rate limit (429) gets its own message
       ---
-      duration_ms: 0.337539
+      duration_ms: 0.474243
       type: 'test'
       ...
     # Subtest: boundary: the same text is cached, so goQR is called once
     ok 5 - boundary: the same text is cached, so goQR is called once
       ---
-      duration_ms: 0.47138
+      duration_ms: 0.665234
       type: 'test'
       ...
     # Subtest: negative: empty text is refused before calling goQR
     ok 6 - negative: empty text is refused before calling goQR
       ---
-      duration_ms: 0.182382
+      duration_ms: 0.245621
       type: 'test'
       ...
     # Subtest: claimStubText has the id, queue number and document
     ok 7 - claimStubText has the id, queue number and document
       ---
-      duration_ms: 0.083679
+      duration_ms: 0.10518
       type: 'test'
       ...
     1..7
-ok 10 - goQR service (fetch mocked)
+ok 12 - goQR service (fetch mocked)
   ---
-  duration_ms: 29.499151
+  duration_ms: 24.023899
   type: 'suite'
   ...
 # Subtest: Nager.Date holiday service (fetch mocked)
     # Subtest: success: national holidays only, sorted by date, from the v4 URL
     ok 1 - success: national holidays only, sorted by date, from the v4 URL
       ---
-      duration_ms: 7.595472
+      duration_ms: 7.44419
       type: 'test'
       ...
     # Subtest: failure: non-200 answer rejects with a friendly error
     ok 2 - failure: non-200 answer rejects with a friendly error
       ---
-      duration_ms: 0.503946
+      duration_ms: 0.430276
       type: 'test'
       ...
     # Subtest: failure: data that is not a list is refused
     ok 3 - failure: data that is not a list is refused
       ---
-      duration_ms: 0.353161
+      duration_ms: 0.447558
       type: 'test'
       ...
     # Subtest: cache: the same year calls Nager.Date once
     ok 4 - cache: the same year calls Nager.Date once
       ---
-      duration_ms: 0.383153
+      duration_ms: 0.438453
       type: 'test'
       ...
     # Subtest: checkYear: good, bad and boundary years
     ok 5 - checkYear: good, bad and boundary years
       ---
-      duration_ms: 0.14017
+      duration_ms: 0.159475
       type: 'test'
       ...
     # Subtest: toHoliday also reads old v3 field names
     ok 6 - toHoliday also reads old v3 field names
       ---
-      duration_ms: 0.078513
+      duration_ms: 0.089362
       type: 'test'
       ...
     1..6
-ok 11 - Nager.Date holiday service (fetch mocked)
+ok 13 - Nager.Date holiday service (fetch mocked)
   ---
-  duration_ms: 9.248371
+  duration_ms: 9.240665
   type: 'suite'
   ...
 # Subtest: nextWorkingDay
     # Subtest: positive: a normal weekday stays the same
     ok 1 - positive: a normal weekday stays the same
       ---
-      duration_ms: 0.235619
+      duration_ms: 0.365809
       type: 'test'
       ...
     # Subtest: skips weekends
     ok 2 - skips weekends
       ---
-      duration_ms: 0.071097
+      duration_ms: 0.102841
       type: 'test'
       ...
     # Subtest: boundary: Christmas Day falls on Friday, so the next day is Monday
     ok 3 - boundary: Christmas Day falls on Friday, so the next day is Monday
       ---
-      duration_ms: 0.047765
+      duration_ms: 0.055664
       type: 'test'
       ...
     # Subtest: boundary: holidays across the new year
     ok 4 - boundary: holidays across the new year
       ---
-      duration_ms: 0.037449
+      duration_ms: 0.048599
       type: 'test'
       ...
     # Subtest: negative: a bad date is refused
     ok 5 - negative: a bad date is refused
       ---
-      duration_ms: 0.088367
+      duration_ms: 0.115364
       type: 'test'
       ...
     1..5
-ok 12 - nextWorkingDay
+ok 14 - nextWorkingDay
   ---
-  duration_ms: 0.559605
+  duration_ms: 0.782868
   type: 'suite'
   ...
 # Subtest: createInvoice: resolves with checkout url (mocked)
-ok 13 - createInvoice: resolves with checkout url (mocked)
+ok 15 - createInvoice: resolves with checkout url (mocked)
   ---
-  duration_ms: 1.256443
+  duration_ms: 1.292354
   type: 'test'
   ...
 # Subtest: createInvoice: rejects when provider fails
-ok 14 - createInvoice: rejects when provider fails
+ok 16 - createInvoice: rejects when provider fails
   ---
-  duration_ms: 0.554307
+  duration_ms: 0.444611
   type: 'test'
   ...
 # Subtest: createInvoice: amount 0 is rejected (boundary)
-ok 15 - createInvoice: amount 0 is rejected (boundary)
+ok 17 - createInvoice: amount 0 is rejected (boundary)
   ---
-  duration_ms: 0.169673
+  duration_ms: 0.18604
   type: 'test'
   ...
 # Subtest: verifyWebhook: correct signature passes
-ok 16 - verifyWebhook: correct signature passes
+ok 18 - verifyWebhook: correct signature passes
   ---
-  duration_ms: 0.743643
+  duration_ms: 0.479371
   type: 'test'
   ...
 # Subtest: verifyWebhook: tampered amount fails
-ok 17 - verifyWebhook: tampered amount fails
+ok 19 - verifyWebhook: tampered amount fails
   ---
-  duration_ms: 0.14622
+  duration_ms: 0.113596
   type: 'test'
   ...
 # Subtest: verifyWebhook: missing hmac fails (boundary)
-ok 18 - verifyWebhook: missing hmac fails (boundary)
+ok 20 - verifyWebhook: missing hmac fails (boundary)
   ---
-  duration_ms: 0.087384
+  duration_ms: 0.079422
   type: 'test'
   ...
 # Subtest: parseWebhook: completed moves request to ready
-ok 19 - parseWebhook: completed moves request to ready
+ok 21 - parseWebhook: completed moves request to ready
   ---
-  duration_ms: 0.088694
+  duration_ms: 0.095474
   type: 'test'
   ...
 # Subtest: parseWebhook: failed stays for_payment
-ok 20 - parseWebhook: failed stays for_payment
+ok 22 - parseWebhook: failed stays for_payment
   ---
-  duration_ms: 0.105844
+  duration_ms: 0.067234
   type: 'test'
   ...
 # Subtest: parseWebhook: unknown status stays for_payment (boundary)
-ok 21 - parseWebhook: unknown status stays for_payment (boundary)
+ok 23 - parseWebhook: unknown status stays for_payment (boundary)
   ---
-  duration_ms: 0.234216
+  duration_ms: 0.183096
   type: 'test'
   ...
 # Subtest: createInvoice: missing requestId is rejected (boundary)
-ok 22 - createInvoice: missing requestId is rejected (boundary)
+ok 24 - createInvoice: missing requestId is rejected (boundary)
   ---
-  duration_ms: 0.250093
+  duration_ms: 0.289448
   type: 'test'
   ...
 # Subtest: createInvoice: negative amount is rejected (boundary)
-ok 23 - createInvoice: negative amount is rejected (boundary)
+ok 25 - createInvoice: negative amount is rejected (boundary)
   ---
-  duration_ms: 0.117332
+  duration_ms: 0.192322
   type: 'test'
   ...
 # Subtest: signFields: generates a SHA-256 HMAC signature (positive)
-ok 24 - signFields: generates a SHA-256 HMAC signature (positive)
+ok 26 - signFields: generates a SHA-256 HMAC signature (positive)
   ---
-  duration_ms: 1.115649
+  duration_ms: 0.195337
   type: 'test'
   ...
 # Subtest: signFields: ignores object key order (boundary)
-ok 25 - signFields: ignores object key order (boundary)
+ok 27 - signFields: ignores object key order (boundary)
   ---
-  duration_ms: 0.18405
+  duration_ms: 0.084528
   type: 'test'
   ...
 # Subtest: signFields: ignores existing hmac field (boundary)
-ok 26 - signFields: ignores existing hmac field (boundary)
+ok 28 - signFields: ignores existing hmac field (boundary)
   ---
-  duration_ms: 0.135911
+  duration_ms: 0.264672
   type: 'test'
   ...
-# Subtest: nextQueueNumber: continues after the last number of the day
-ok 27 - nextQueueNumber: continues after the last number of the day
+# Subtest: PSGC address service (fetch mocked)
+    # Subtest: success: provinces A-Z with Metro Manila first, only code and name
+    ok 1 - success: provinces A-Z with Metro Manila first, only code and name
+      ---
+      duration_ms: 25.85065
+      type: 'test'
+      ...
+    # Subtest: cities of a province, and Metro Manila uses the region URL
+    ok 2 - cities of a province, and Metro Manila uses the region URL
+      ---
+      duration_ms: 0.947465
+      type: 'test'
+      ...
+    # Subtest: barangays of a city
+    ok 3 - barangays of a city
+      ---
+      duration_ms: 0.514739
+      type: 'test'
+      ...
+    # Subtest: cache: the second call does not fetch again
+    ok 4 - cache: the second call does not fetch again
+      ---
+      duration_ms: 0.524674
+      type: 'test'
+      ...
+    # Subtest: PSGC_API_URL changes the base address
+    ok 5 - PSGC_API_URL changes the base address
+      ---
+      duration_ms: 0.686429
+      type: 'test'
+      ...
+    # Subtest: error: timeout gives a clear message
+    ok 6 - error: timeout gives a clear message
+      ---
+      duration_ms: 0.537446
+      type: 'test'
+      ...
+    # Subtest: error: network down, 404, 429, 500 and bad data
+    ok 7 - error: network down, 404, 429, 500 and bad data
+      ---
+      duration_ms: 1.502969
+      type: 'test'
+      ...
+    # Subtest: failed answers are not cached
+    ok 8 - failed answers are not cached
+      ---
+      duration_ms: 0.733494
+      type: 'test'
+      ...
+    # Subtest: boundary: codes must be exactly 9 digits (checked before any fetch)
+    ok 9 - boundary: codes must be exactly 9 digits (checked before any fetch)
+      ---
+      duration_ms: 0.350709
+      type: 'test'
+      ...
+    # Subtest: toPlaces skips broken rows and an empty list stays empty
+    ok 10 - toPlaces skips broken rows and an empty list stays empty
+      ---
+      duration_ms: 0.30633
+      type: 'test'
+      ...
+    1..10
+ok 29 - PSGC address service (fetch mocked)
   ---
-  duration_ms: 0.75936
+  duration_ms: 33.750778
+  type: 'suite'
+  ...
+# Subtest: buildAddress (address picker)
+    # Subtest: joins the parts in order
+    ok 1 - joins the parts in order
+      ---
+      duration_ms: 0.188275
+      type: 'test'
+      ...
+    # Subtest: skips blank parts and shortens Metro Manila
+    ok 2 - skips blank parts and shortens Metro Manila
+      ---
+      duration_ms: 0.059388
+      type: 'test'
+      ...
+    # Subtest: does not say "Barangay" twice
+    ok 3 - does not say "Barangay" twice
+      ---
+      duration_ms: 0.077383
+      type: 'test'
+      ...
+    1..3
+ok 30 - buildAddress (address picker)
+  ---
+  duration_ms: 0.409969
+  type: 'suite'
+  ...
+# Subtest: nextQueueNumber: continues after the last number of the day
+ok 31 - nextQueueNumber: continues after the last number of the day
+  ---
+  duration_ms: 1.038166
   type: 'test'
   ...
 # Subtest: nextQueueNumber: invalid date throws
-ok 28 - nextQueueNumber: invalid date throws
+ok 32 - nextQueueNumber: invalid date throws
   ---
-  duration_ms: 0.280372
+  duration_ms: 0.369235
   type: 'test'
   ...
 # Subtest: nextQueueNumber: first of a new day resets to 001 (boundary)
-ok 29 - nextQueueNumber: first of a new day resets to 001 (boundary)
+ok 33 - nextQueueNumber: first of a new day resets to 001 (boundary)
   ---
-  duration_ms: 1.387152
+  duration_ms: 1.049226
   type: 'test'
   ...
 # Subtest: nextQueueNumber: empty queue starts at 001 (boundary)
-ok 30 - nextQueueNumber: empty queue starts at 001 (boundary)
+ok 34 - nextQueueNumber: empty queue starts at 001 (boundary)
   ---
-  duration_ms: 0.170524
+  duration_ms: 0.155812
   type: 'test'
   ...
 # Subtest: formatQueueNumber: formats queue number with padding (positive)
-ok 31 - formatQueueNumber: formats queue number with padding (positive)
+ok 35 - formatQueueNumber: formats queue number with padding (positive)
   ---
-  duration_ms: 0.071628
+  duration_ms: 0.092476
   type: 'test'
   ...
 # Subtest: formatQueueNumber: supports numbers above 999 (boundary)
-ok 32 - formatQueueNumber: supports numbers above 999 (boundary)
+ok 36 - formatQueueNumber: supports numbers above 999 (boundary)
   ---
-  duration_ms: 0.061337
+  duration_ms: 0.082909
   type: 'test'
   ...
 # Subtest: formatQueueNumber: formats zero with padding (boundary)
-ok 33 - formatQueueNumber: formats zero with padding (boundary)
+ok 37 - formatQueueNumber: formats zero with padding (boundary)
   ---
-  duration_ms: 0.051075
+  duration_ms: 0.068083
   type: 'test'
   ...
 # Subtest: toDateStr: converts valid date to YYYY-MM-DD (positive)
-ok 34 - toDateStr: converts valid date to YYYY-MM-DD (positive)
+ok 38 - toDateStr: converts valid date to YYYY-MM-DD (positive)
   ---
-  duration_ms: 0.052484
+  duration_ms: 0.06922
   type: 'test'
   ...
 # Subtest: toDateStr: rejects invalid date (negative)
-ok 35 - toDateStr: rejects invalid date (negative)
+ok 39 - toDateStr: rejects invalid date (negative)
   ---
-  duration_ms: 0.208133
+  duration_ms: 0.238465
   type: 'test'
   ...
 # Subtest: toDateStr: converts Date object correctly (boundary)
-ok 36 - toDateStr: converts Date object correctly (boundary)
+ok 40 - toDateStr: converts Date object correctly (boundary)
   ---
-  duration_ms: 0.237727
+  duration_ms: 0.294236
   type: 'test'
   ...
 # Subtest: buildMonthlyReport: counts and totals December
-ok 37 - buildMonthlyReport: counts and totals December
+ok 41 - buildMonthlyReport: counts and totals December
   ---
-  duration_ms: 0.698812
+  duration_ms: 0.980119
   type: 'test'
   ...
 # Subtest: buildMonthlyReport: bad month format throws
-ok 38 - buildMonthlyReport: bad month format throws
+ok 42 - buildMonthlyReport: bad month format throws
   ---
-  duration_ms: 0.25634
+  duration_ms: 0.383979
   type: 'test'
   ...
 # Subtest: buildMonthlyReport: empty month gives zeros (boundary)
-ok 39 - buildMonthlyReport: empty month gives zeros (boundary)
+ok 43 - buildMonthlyReport: empty month gives zeros (boundary)
   ---
-  duration_ms: 0.066794
+  duration_ms: 0.089254
   type: 'test'
   ...
 # Subtest: exportReportCsv: resolves with the file path
-ok 40 - exportReportCsv: resolves with the file path
+ok 44 - exportReportCsv: resolves with the file path
   ---
-  duration_ms: 4.086742
+  duration_ms: 5.747528
   type: 'test'
   ...
 # Subtest: exportReportCsv: rejects on bad report
-ok 41 - exportReportCsv: rejects on bad report
+ok 45 - exportReportCsv: rejects on bad report
   ---
-  duration_ms: 0.639631
+  duration_ms: 0.656986
   type: 'test'
   ...
 # Subtest: writeReleaseLog: missing receiver gives an error
-ok 42 - writeReleaseLog: missing receiver gives an error
+ok 46 - writeReleaseLog: missing receiver gives an error
   ---
-  duration_ms: 0.219034
+  duration_ms: 0.331629
   type: 'test'
   ...
 # Subtest: generateReportFile: resolves with CSV path
-ok 43 - generateReportFile: resolves with CSV path
+ok 47 - generateReportFile: resolves with CSV path
   ---
-  duration_ms: 1.447128
+  duration_ms: 1.434336
   type: 'test'
   ...
 # Subtest: generateReportFile: rejects on bad month
-ok 44 - generateReportFile: rejects on bad month
+ok 48 - generateReportFile: rejects on bad month
   ---
-  duration_ms: 0.165576
+  duration_ms: 0.312022
   type: 'test'
   ...
 # Subtest: buildMonthlyReport: omitted requests defaults to zero (boundary)
-ok 45 - buildMonthlyReport: omitted requests defaults to zero (boundary)
+ok 49 - buildMonthlyReport: omitted requests defaults to zero (boundary)
   ---
-  duration_ms: 0.528681
+  duration_ms: 0.799801
   type: 'test'
   ...
 # Subtest: writeReleaseLog: saves entry successfully
-ok 46 - writeReleaseLog: saves entry successfully
+ok 50 - writeReleaseLog: saves entry successfully
   ---
-  duration_ms: 1.574288
+  duration_ms: 2.110629
   type: 'test'
   ...
 # Subtest: writeReleaseLog: returns error when log directory is missing
-ok 47 - writeReleaseLog: returns error when log directory is missing
+ok 51 - writeReleaseLog: returns error when log directory is missing
   ---
-  duration_ms: 0.499003
+  duration_ms: 0.691844
   type: 'test'
   ...
 # Subtest: exportReportCsv: empty report creates CSV with headers and zero fees (boundary)
-ok 48 - exportReportCsv: empty report creates CSV with headers and zero fees (boundary)
+ok 52 - exportReportCsv: empty report creates CSV with headers and zero fees (boundary)
   ---
-  duration_ms: 0.773171
+  duration_ms: 1.405615
   type: 'test'
   ...
 # Subtest: exportReportCsv: uses readable names and opens as UTF-8 in Excel
-ok 49 - exportReportCsv: uses readable names and opens as UTF-8 in Excel
+ok 53 - exportReportCsv: uses readable names and opens as UTF-8 in Excel
   ---
-  duration_ms: 0.795701
+  duration_ms: 1.07024
   type: 'test'
   ...
 # Subtest: generateReportFile: empty requests still generate a report (boundary)
-ok 50 - generateReportFile: empty requests still generate a report (boundary)
+ok 54 - generateReportFile: empty requests still generate a report (boundary)
   ---
-  duration_ms: 0.688734
+  duration_ms: 1.653907
   type: 'test'
   ...
 # Subtest: writeReleaseLog: empty requestId is rejected (boundary)
-ok 51 - writeReleaseLog: empty requestId is rejected (boundary)
+ok 55 - writeReleaseLog: empty requestId is rejected (boundary)
   ---
-  duration_ms: 0.126382
+  duration_ms: 0.184363
   type: 'test'
   ...
 # Subtest: buildReportPdf: makes a one-page PDF for a month with requests
-ok 52 - buildReportPdf: makes a one-page PDF for a month with requests
+ok 56 - buildReportPdf: makes a one-page PDF for a month with requests
   ---
-  duration_ms: 24.284251
+  duration_ms: 35.324693
   type: 'test'
   ...
 # Subtest: buildReportPdf: empty month still gives a PDF (boundary)
-ok 53 - buildReportPdf: empty month still gives a PDF (boundary)
+ok 57 - buildReportPdf: empty month still gives a PDF (boundary)
   ---
-  duration_ms: 3.449055
+  duration_ms: 5.4004
   type: 'test'
   ...
 # Subtest: buildReportPdf: rejects when there is no report
-ok 54 - buildReportPdf: rejects when there is no report
+ok 58 - buildReportPdf: rejects when there is no report
   ---
-  duration_ms: 0.104251
+  duration_ms: 0.140519
   type: 'test'
   ...
 # Subtest: monthLabel: turns YYYY-MM into a readable month
-ok 55 - monthLabel: turns YYYY-MM into a readable month
+ok 59 - monthLabel: turns YYYY-MM into a readable month
   ---
-  duration_ms: 0.138648
+  duration_ms: 0.184807
   type: 'test'
   ...
 # Subtest: validateRequest: complete input passes
-ok 56 - validateRequest: complete input passes
+ok 60 - validateRequest: complete input passes
   ---
-  duration_ms: 0.601072
+  duration_ms: 0.722541
   type: 'test'
   ...
 # Subtest: validateRequest: missing address throws
-ok 57 - validateRequest: missing address throws
+ok 61 - validateRequest: missing address throws
   ---
-  duration_ms: 0.268728
+  duration_ms: 0.342278
   type: 'test'
   ...
 # Subtest: validateRequest: purpose with exactly 5 chars passes (boundary)
-ok 58 - validateRequest: purpose with exactly 5 chars passes (boundary)
+ok 62 - validateRequest: purpose with exactly 5 chars passes (boundary)
   ---
-  duration_ms: 0.174484
+  duration_ms: 0.156137
   type: 'test'
   ...
 # Subtest: computeFee: clearance is 100
-ok 59 - computeFee: clearance is 100
+ok 63 - computeFee: clearance is 100
   ---
-  duration_ms: 0.215989
+  duration_ms: 0.092947
   type: 'test'
   ...
 # Subtest: computeFee: unknown type throws
-ok 60 - computeFee: unknown type throws
+ok 64 - computeFee: unknown type throws
   ---
-  duration_ms: 0.117148
+  duration_ms: 0.13618
   type: 'test'
   ...
 # Subtest: computeFee: indigency is free (boundary 0)
-ok 61 - computeFee: indigency is free (boundary 0)
+ok 65 - computeFee: indigency is free (boundary 0)
   ---
-  duration_ms: 0.083703
+  duration_ms: 0.076024
   type: 'test'
   ...
 # Subtest: canTransition: submitted to for_payment is allowed
-ok 62 - canTransition: submitted to for_payment is allowed
+ok 66 - canTransition: submitted to for_payment is allowed
   ---
-  duration_ms: 0.085563
+  duration_ms: 0.072967
   type: 'test'
   ...
 # Subtest: canTransition: released to ready is not allowed
-ok 63 - canTransition: released to ready is not allowed
+ok 67 - canTransition: released to ready is not allowed
   ---
-  duration_ms: 0.074228
+  duration_ms: 0.060399
   type: 'test'
   ...
 # Subtest: canTransition: unknown status is not allowed (boundary)
-ok 64 - canTransition: unknown status is not allowed (boundary)
+ok 68 - canTransition: unknown status is not allowed (boundary)
   ---
-  duration_ms: 0.311688
+  duration_ms: 0.217782
   type: 'test'
   ...
 # Subtest: validateRequest: inherited document type is rejected (boundary)
-ok 65 - validateRequest: inherited document type is rejected (boundary)
+ok 69 - validateRequest: inherited document type is rejected (boundary)
   ---
-  duration_ms: 0.541019
+  duration_ms: 0.265897
   type: 'test'
   ...
 # Subtest: computeFee: inherited document type is rejected (boundary)
-ok 66 - computeFee: inherited document type is rejected (boundary)
+ok 70 - computeFee: inherited document type is rejected (boundary)
   ---
-  duration_ms: 0.152115
+  duration_ms: 0.124809
   type: 'test'
   ...
 # Subtest: validateRequest: purpose shorter than 5 characters is rejected (boundary)
-ok 67 - validateRequest: purpose shorter than 5 characters is rejected (boundary)
+ok 71 - validateRequest: purpose shorter than 5 characters is rejected (boundary)
   ---
-  duration_ms: 0.148059
+  duration_ms: 0.084437
   type: 'test'
   ...
-1..67
-# tests 103
-# suites 11
-# pass 103
+1..71
+# tests 121
+# suites 15
+# pass 121
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 3398.26637
+# duration_ms 4980.678057

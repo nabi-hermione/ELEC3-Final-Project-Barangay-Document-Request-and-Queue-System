@@ -14,10 +14,11 @@ export function authRoutes(db) {
     if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
       return res.status(409).json({ error: 'That email is already registered. Try logging in.' });
     }
+    const address = req.body.address.trim();
     const result = db
-      .prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)')
-      .run(req.body.name.trim(), email, hashPassword(req.body.password), 'resident');
-    const user = { id: Number(result.lastInsertRowid), name: req.body.name.trim(), email, role: 'resident' };
+      .prepare('INSERT INTO users (name, email, password_hash, role, address) VALUES (?, ?, ?, ?, ?)')
+      .run(req.body.name.trim(), email, hashPassword(req.body.password), 'resident', address);
+    const user = { id: Number(result.lastInsertRowid), name: req.body.name.trim(), email, role: 'resident', address };
     createSession(res, user);
     res.status(201).json(user);
   });
@@ -30,7 +31,7 @@ export function authRoutes(db) {
       return res.status(401).json({ error: 'Wrong email or password.' });
     }
     createSession(res, user);
-    res.json({ id: user.id, name: user.name, email: user.email, role: user.role });
+    res.json({ id: user.id, name: user.name, email: user.email, role: user.role, address: user.address });
   });
 
   router.post('/logout', (req, res) => {
@@ -39,7 +40,7 @@ export function authRoutes(db) {
   });
 
   router.get('/me', requireLogin, (req, res) => {
-    const user = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(req.user.id);
+    const user = db.prepare('SELECT id, name, email, role, address FROM users WHERE id = ?').get(req.user.id);
     if (!user) return res.status(401).json({ error: 'Please log in first.' });
     res.json(user);
   });

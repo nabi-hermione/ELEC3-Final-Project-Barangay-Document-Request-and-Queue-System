@@ -46,7 +46,7 @@ $('#month-form').addEventListener('submit', (event) => {
 
 // created_at is saved by SQLite in UTC ("YYYY-MM-DD HH:MM:SS"), so add the Z before showing local time
 const residentRow = (u) => `<tr><td>${u.id}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
-  <td>${esc(shortDate(`${u.createdAt.replace(' ', 'T')}Z`))}</td><td>${u.requests}</td></tr>`;
+  <td>${esc(u.address ?? '')}</td><td>${esc(shortDate(`${u.createdAt.replace(' ', 'T')}Z`))}</td><td>${u.requests}</td></tr>`;
 const loadResidents = () => loadTable({
   url: '/api/residents/recent', body: $('#resident-rows'), message: $('#residents-message'),
   emptyText: 'No resident accounts yet.', row: residentRow,

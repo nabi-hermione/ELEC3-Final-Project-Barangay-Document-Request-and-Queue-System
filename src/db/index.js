@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('resident', 'secretary', 'captain')),
+  address TEXT,   -- residents give it when they register; staff have none
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -56,7 +57,15 @@ export function openDb(file = DEFAULT_DB_PATH) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  addMissingColumns(db);
   return db;
+}
+
+// Older barangay.db files were made before users had an address. Add the column
+// instead of deleting the file, so accounts made for the demo are kept.
+function addMissingColumns(db) {
+  const columns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!columns.includes('address')) db.exec('ALTER TABLE users ADD COLUMN address TEXT');
 }
 
 export function isEmpty(db) {
