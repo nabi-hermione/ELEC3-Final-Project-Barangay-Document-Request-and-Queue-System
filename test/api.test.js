@@ -279,7 +279,7 @@ describe('payments (HitPay mocked)', () => {
   });
 });
 
-describe('ready for release email (Resend mocked)', () => {
+describe('ready for release email (Brevo mocked)', () => {
   const free = { ...goodRequest, docType: 'indigency' };
 
   test('marking a free document ready emails the resident', async () => {

@@ -205,7 +205,7 @@
         <div class="box"><strong>goQR <span class="s live">Live</span></strong><small>Claim stub QR image, no key, cached</small></div>
         <div class="box"><strong>Nager.Date v4 <span class="s live">Live</span></strong><small>PH holidays for the claim date, no key, cached per year</small></div>
         <div class="box"><strong>PSGC <span class="s live">Live</span></strong><small>Province, city and barangay picker on the request form, no key, cached per place</small></div>
-        <div class="box"><strong>Resend email <span class="s live">Live</span></strong><small>"Ready for release" email to the resident when the request becomes ready (secretary or paid webhook). Needs <code>RESEND_API_KEY</code>. Without our own domain, Resend only sends to the account owner's email, so the demo uses that address. A failed email never blocks the status change</small></div>
+        <div class="box"><strong>Brevo email <span class="s live">Live</span></strong><small>"Ready for release" email to the resident when the request becomes ready (secretary or paid webhook). Needs <code>BREVO_API_KEY</code> and <code>MAIL_FROM_EMAIL</code> (a sender verified in Brevo, no domain needed). A failed email never blocks the status change</small></div>
       </div>
     </section>
   </div>

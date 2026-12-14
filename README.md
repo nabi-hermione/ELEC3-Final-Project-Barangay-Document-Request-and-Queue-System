@@ -9,6 +9,7 @@ A web system where residents request barangay documents online, pay fees in test
 Residents submit requests for a **Barangay Clearance**, **Certificate of Residency** or **Certificate of Indigency**, receive a daily queue number, pay the fee online (test mode), and follow the status of their request until it is released. The project is built with **Node.js and Express**, stores records in **SQLite**, and is deployed on **Render**.
 
 ---
+
 ### Problem Statement
 
 **Residents** usually have to go to the barangay hall to request a document, line up without knowing their place in the queue, and come back several times to check whether the document is ready.
@@ -45,7 +46,7 @@ This project gives residents an online request process and gives staff one place
 | 3 | **Daily queue number** like `2026-12-11-007`, resetting every day; secretary sees today's queue | Resident and Secretary pages |
 | 4 | **Release log** (who released, when, document, receiver) and **monthly report** with CSV and PDF download | Secretary and Captain pages |
 | 5 | **Online payment (test mode)** through HitPay sandbox; free documents skip payment | Resident page |
-| 6 | **"Ready for release" email** to the resident (Resend), sent when the secretary marks the request ready or the test payment is confirmed | Resident's inbox |
+| 6 | **"Ready for release" email** to the resident (Brevo), sent when the secretary marks the request ready or the test payment is confirmed | Resident's inbox |
 | 7 | **Claim stub with QR code** (goQR) and the earliest claim date, skipping weekends and holidays (Nager.Date) | Claim stub page |
 | 8 | **Login and register** with clear error messages; residents pick their address (PSGC) when they register, and it fills in every request; each role only sees its own pages | All pages |
 | 9 | **Staff overview** for the captain | Captain page |
@@ -176,7 +177,7 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message" }`.
 |---|---|---|---|---|---|
 | goQR | https://goqr.me/api/ | QR code on the claim stub | No | Live | `src/services/qr.js` → `GET /api/requests/:id/qr` |
 | Nager.Date (v4) | https://nagerholidays.com/api | Skip Philippine holidays when showing the claim date; upcoming holidays on the secretary page | No | Live | `src/services/holidays.js` → `GET /api/holidays` |
-| Resend | https://resend.com/docs | "Ready for release" email to the resident (free plan: 100 emails a day) | Yes (`RESEND_API_KEY`) | Live | `src/services/email.js` → sent when a request becomes ready (secretary button or paid HitPay webhook) |
+| Brevo | https://developers.brevo.com/ | "Ready for release" email to the resident (free plan: 300 emails a day) | Yes (`BREVO_API_KEY`) | Live | `src/services/email.js` → sent when a request becomes ready (secretary button or paid HitPay webhook) |
 | PSGC | https://psgc.gitlab.io/api/ | Province, city or municipality, and barangay picker on the request form | No | Live | `src/services/psgc.js` → `GET /api/psgc/provinces`, `/api/psgc/provinces/:code/cities`, `/api/psgc/cities/:code/barangays` |
 
 How each service is written: built-in `fetch`, `AbortSignal.timeout(5000)`, a `response.ok` check and a separate message for rate limits (429), all inside `try...catch`. Results are cached (QR per claim stub, holidays per year, PSGC lists per place). The browser only calls our own `/api` routes. When a service is down, the page shows a friendly message and the system keeps working.
@@ -244,8 +245,9 @@ Then open http://localhost:3000 (always through the server, not by double-clicki
 | `DB_PATH` | SQLite file (optional) | `data/barangay.db` |
 | `HOLIDAYS_API_URL` | Nager.Date v4 base URL (optional) | `https://nagerholidays.com/api/v4/Holidays` |
 | `PSGC_API_URL` | PSGC base URL (optional) | `https://psgc.gitlab.io/api` |
-| `RESEND_API_KEY` | Resend API key for the "ready for release" email (without it, no email is sent) | from Resend: API Keys |
-| `EMAIL_FROM` | Sender (optional). Default `onboarding@resend.dev`, which only sends to the Resend account owner's email. Use an address on your own domain to email anyone | `Barangay San Isidro <onboarding@resend.dev>` |
+| `BREVO_API_KEY` | Brevo API key for the "ready for release" email (without it, no email is sent) | from Brevo: SMTP & API → API Keys |
+| `MAIL_FROM_EMAIL` | Sender address, verified in Brevo (a Gmail works, no domain needed) | `your.name@gmail.com` |
+| `MAIL_FROM_NAME` | Sender name (optional) | `Barangay San Isidro` |
 | `NODE_ENV` | Set to `production` on Render (turns on HTTPS-only headers and secure cookies) | `production` |
 
 Real values go in `.env` only. It is listed in `.gitignore`, so it is never committed.
@@ -302,7 +304,7 @@ What the tests cover (133 tests, all passing):
 - `test/payments.test.js`: `createInvoice()` with HitPay **mocked** using `mock.fn()`, webhook signature checks, and webhook parsing.
 - `test/api.test.js`: every API route through a real HTTP server: register and login errors (including a missing or too-long address), role checks, status workflow, release log, payments with HitPay mocked, webhook signature, reports, CSV, PDF, holidays, PSGC address lists, the ready email (mocked, failure never blocks the status), QR, pages.
 - `test/db.test.js`: an old database gets the new `address` column without losing accounts; seeded requests use the account address.
-- `test/email.test.js`: Resend email service with `fetch` mocked: success, no key set, timeout, network down, bad key, rate limit, recipient other than the account owner (403), HTML escaping; `notifyReady()` never throws.
+- `test/email.test.js`: Brevo email service with `fetch` mocked: success, no key set, timeout, network down, bad key, rate limit, sender not verified, HTML escaping; `notifyReady()` never throws.
 - `test/psgc.test.js`: PSGC service with `fetch` mocked: provinces (Metro Manila first), cities, barangays, cache, timeout, 404, 429, bad data, 9-digit code check; `buildAddress()` for the picker.
 - `test/external.test.js`: goQR and Nager.Date services with `fetch` mocked: success, non-200, timeout, rate limit, cache; `nextWorkingDay()` across weekends, Christmas and New Year.
 

@@ -1,19 +1,17 @@
-// "Ready for release" email through Resend (free plan: 100 emails a day, 3,000 a month).
-//   POST https://api.resend.com/emails   header: Authorization: Bearer <key>
-// Without a verified domain, Resend only sends from onboarding@resend.dev and only to the
-// email address of the Resend account owner. That is enough for a demo: register a resident
-// with that same email. With your own domain, set EMAIL_FROM to an address on it.
-// Settings in .env: RESEND_API_KEY, EMAIL_FROM (optional), RESEND_API_URL (optional)
-// Without RESEND_API_KEY the feature is Inactive: nothing is sent, nothing breaks.
-const DEFAULT_URL = 'https://api.resend.com';
-const DEFAULT_FROM = 'Barangay San Isidro <onboarding@resend.dev>';
+// "Ready for release" email through Brevo (free plan: 300 emails a day, no domain needed).
+//   POST https://api.brevo.com/v3/smtp/email   header: api-key
+// The sender must be an address verified in Brevo (Senders, domains & IPs; a Gmail works).
+// Settings in .env (same names as our ELEC4 project):
+//   BREVO_API_KEY, MAIL_FROM_EMAIL (the verified sender), MAIL_FROM_NAME (optional), BREVO_API_URL (optional)
+// Without BREVO_API_KEY and MAIL_FROM_EMAIL the feature is Inactive: nothing is sent, nothing breaks.
+const DEFAULT_URL = 'https://api.brevo.com/v3';
 const TIMEOUT_MS = 5000;
 const DOC_NAMES = { clearance: 'Barangay Clearance', residency: 'Certificate of Residency', indigency: 'Certificate of Indigency' };
 
 export class EmailServiceError extends Error {}
 
 export function isEmailConfigured() {
-  return Boolean(process.env.RESEND_API_KEY);
+  return Boolean(process.env.BREVO_API_KEY && process.env.MAIL_FROM_EMAIL);
 }
 
 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => (
@@ -40,20 +38,20 @@ ${claimUrl ? `<p><a href="${esc(claimUrl)}">Open your claim stub</a></p>` : ''}
 
 // to: { email, name }. Throws EmailServiceError with a clear message when it fails.
 export async function sendReadyEmail({ to, request, claimUrl }, fetchFn = fetch) {
-  if (!isEmailConfigured()) throw new EmailServiceError('Email is not set up (RESEND_API_KEY is missing).');
+  if (!isEmailConfigured()) throw new EmailServiceError('Email is not set up (BREVO_API_KEY and MAIL_FROM_EMAIL are missing).');
   if (!to?.email) throw new EmailServiceError('This account has no email address.');
 
   const { subject, text, html } = buildReadyEmail({ ...request, claimUrl });
-  const base = process.env.RESEND_API_URL || DEFAULT_URL;
+  const base = process.env.BREVO_API_URL || DEFAULT_URL;
   let res;
   try {
-    res = await fetchFn(`${base}/emails`, {
+    res = await fetchFn(`${base}/smtp/email`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM || DEFAULT_FROM,
-        to: [to.email],
-        subject, text, html,
+        sender: { name: process.env.MAIL_FROM_NAME || 'Barangay San Isidro', email: process.env.MAIL_FROM_EMAIL },
+        to: [{ email: to.email, name: to.name }],
+        subject, textContent: text, htmlContent: html,
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -64,13 +62,13 @@ export async function sendReadyEmail({ to, request, claimUrl }, fetchFn = fetch)
   if (res.status === 429) throw new EmailServiceError('The email service is busy (daily limit reached?).');
   if (!res.ok) {
     const detail = await res.json().then((d) => d.message).catch(() => '');
-    if (res.status === 403) {
-      throw new EmailServiceError(`The email service refused this email${detail ? ` (${detail})` : ''}. Without your own domain, Resend only sends to the email of the account owner, and the API key must be valid.`);
+    if (res.status === 400 && /sender/i.test(detail)) {
+      throw new EmailServiceError(`The email service does not accept the sender (${detail}). Verify MAIL_FROM_EMAIL in Brevo under Senders.`);
     }
     throw new EmailServiceError(`The email service answered with error ${res.status}${detail ? `: ${detail}` : ''}.`);
   }
   const data = await res.json().catch(() => ({}));
-  return { messageId: data.id ?? null };
+  return { messageId: data.messageId ?? null };
 }
 
 // Called after a request becomes "ready". It never throws, because the status change
