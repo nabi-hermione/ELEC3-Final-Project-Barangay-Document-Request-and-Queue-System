@@ -71,7 +71,7 @@ const goodRequest = { fullName: 'Juan Dela Cruz', address: '12 Rizal St.', docTy
 
 before(async () => {
   folder = mkdtempSync(path.join(tmpdir(), 'brgy-'));
-  db = openDb(':memory:');
+  db = await openDb(':memory:');
   process.env.HITPAY_API_KEY = 'test-key';
   const app = createApp(db, {
     createInvoice,
@@ -91,8 +91,8 @@ after(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-beforeEach(() => {
-  seed(db);
+beforeEach(async () => {
+  await seed(db);
   createInvoice.mock.resetCalls();
 });
 
