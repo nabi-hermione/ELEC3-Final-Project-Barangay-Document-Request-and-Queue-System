@@ -6,26 +6,28 @@ export function authRoutes(db) {
   const router = Router();
 
   // Anyone can register, always as a resident. Staff accounts come from the seed.
-  router.post('/register', (req, res) => {
+  router.post('/register', async (req, res) => {
     const errors = validateRegistration(req.body);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), errors });
 
     const email = req.body.email.trim().toLowerCase();
-    if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
+    // ON CONFLICT: a taken email adds nothing, even if two people register at once
+    const result = await db.get(
+      `INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)
+       ON CONFLICT (email) DO NOTHING RETURNING id`,
+      req.body.name.trim(), email, hashPassword(req.body.password), 'resident');
+    if (!result) {
       return res.status(409).json({ error: 'That email is already registered. Try logging in.' });
     }
-    const result = db
-      .prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)')
-      .run(req.body.name.trim(), email, hashPassword(req.body.password), 'resident');
-    const user = { id: Number(result.lastInsertRowid), name: req.body.name.trim(), email, role: 'resident' };
+    const user = { id: result.id, name: req.body.name.trim(), email, role: 'resident' };
     createSession(res, user);
     res.status(201).json(user);
   });
 
-  router.post('/login', (req, res) => {
+  router.post('/login', async (req, res) => {
     const { email, password } = req.body ?? {};
     if (!email || !password) return res.status(400).json({ error: 'Enter your email and password.' });
-    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email).trim().toLowerCase());
+    const user = await db.get('SELECT * FROM users WHERE email = ?', String(email).trim().toLowerCase());
     if (!user || !verifyPassword(password, user.password_hash)) {
       return res.status(401).json({ error: 'Wrong email or password.' });
     }
@@ -38,8 +40,8 @@ export function authRoutes(db) {
     res.json({ ok: true });
   });
 
-  router.get('/me', requireLogin, (req, res) => {
-    const user = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(req.user.id);
+  router.get('/me', requireLogin, async (req, res) => {
+    const user = await db.get('SELECT id, name, email, role FROM users WHERE id = ?', req.user.id);
     if (!user) return res.status(401).json({ error: 'Please log in first.' });
     res.json(user);
   });

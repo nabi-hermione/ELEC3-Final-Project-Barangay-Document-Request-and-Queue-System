@@ -33,15 +33,15 @@ export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, relea
   const router = Router();
   const saveReleaseLog = promisify(writeReleaseLog);   // callback API -> Promise
 
-  function findRequest(id) {
-    const row = db.prepare('SELECT * FROM requests WHERE id = ?').get(Number(id));
+  async function findRequest(id) {
+    const row = await db.get('SELECT * FROM requests WHERE id = ?', Number(id));
     if (!row) throw new HttpError(404, 'Request not found.');
     return row;
   }
 
   // Residents only see their own requests; staff see everything.
-  function findVisibleRequest(req) {
-    const row = findRequest(req.params.id);
+  async function findVisibleRequest(req) {
+    const row = await findRequest(req.params.id);
     if (req.user.role === 'resident' && row.user_id !== req.user.id) {
       throw new HttpError(404, 'Request not found.');
     }
@@ -49,7 +49,7 @@ export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, relea
   }
 
   // GET /api/requests?status=ready&date=2026-12-11
-  router.get('/', requireLogin, (req, res) => {
+  router.get('/', requireLogin, async (req, res) => {
     const where = [];
     const params = [];
     if (req.user.role === 'resident') {
@@ -72,31 +72,30 @@ export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, relea
       params.push(`${day}-%`);
     }
     const sql = `SELECT * FROM requests ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC`;
-    res.json(db.prepare(sql).all(...params).map(toRequest));
+    res.json((await db.all(sql, ...params)).map(toRequest));
   });
 
   // Today's queue for the secretary, in queue order
-  router.get('/queue/today', requireRole(...STAFF), (req, res) => {
-    const rows = db
-      .prepare("SELECT * FROM requests WHERE queue_number LIKE ? AND status != 'released' ORDER BY queue_number")
-      .all(`${toDateStr(new Date())}-%`);
+  router.get('/queue/today', requireRole(...STAFF), async (req, res) => {
+    const rows = await db.all(
+      "SELECT * FROM requests WHERE queue_number LIKE ? AND status != 'released' ORDER BY queue_number",
+      `${toDateStr(new Date())}-%`);
     res.json(rows.map(toRequest));
   });
 
-  router.get('/:id', requireLogin, (req, res) => {
-    const row = findVisibleRequest(req);
-    const payment = db
-      .prepare('SELECT status, reference, amount, updated_at AS updatedAt FROM payments WHERE request_id = ? ORDER BY id DESC')
-      .get(row.id);
-    const release = db
-      .prepare('SELECT receiver, released_at AS releasedAt FROM release_log WHERE request_id = ?')
-      .get(row.id);
+  router.get('/:id', requireLogin, async (req, res) => {
+    const row = await findVisibleRequest(req);
+    const payment = await db.get(
+      'SELECT status, reference, amount, updated_at AS "updatedAt" FROM payments WHERE request_id = ? ORDER BY id DESC',
+      row.id);
+    const release = await db.get(
+      'SELECT receiver, released_at AS "releasedAt" FROM release_log WHERE request_id = ?', row.id);
     res.json({ ...toRequest(row), payment: payment ?? null, release: release ?? null });
   });
 
   // Claim stub QR (PNG from goQR), only once the document is ready
   router.get('/:id/qr', requireLogin, async (req, res) => {
-    const row = findVisibleRequest(req);
+    const row = await findVisibleRequest(req);
     if (row.status !== 'ready' && row.status !== 'released') {
       throw new HttpError(409, 'The claim stub is available once the document is ready.');
     }
@@ -109,7 +108,7 @@ export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, relea
     }
   });
 
-  router.post('/', requireRole('resident'), (req, res) => {
+  router.post('/', requireRole('resident'), async (req, res) => {
     try {
       validateRequest(req.body);
     } catch (err) {
@@ -117,24 +116,23 @@ export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, relea
     }
     const now = new Date().toISOString();
     const today = toDateStr(now);
-    const existing = db
-      .prepare('SELECT queue_number FROM requests WHERE queue_number LIKE ?')
-      .all(`${today}-%`)
-      .map((r) => r.queue_number);
-    const queueNumber = nextQueueNumber(now, existing);
     const fee = computeFee(req.body.docType);   // fee comes from the server, never the browser
 
-    const result = db
-      .prepare(`INSERT INTO requests (user_id, full_name, address, doc_type, purpose, fee, status, queue_number, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, 'submitted', ?, ?, ?)`)
-      .run(req.user.id, req.body.fullName.trim(), req.body.address.trim(), req.body.docType,
-        req.body.purpose.trim(), fee, queueNumber, now, now);
-    res.status(201).json(toRequest(findRequest(result.lastInsertRowid)));
+    const result = await db.tx(async (t) => {
+      await t.lock();
+      const existing = (await t.all('SELECT queue_number FROM requests WHERE queue_number LIKE ?', `${today}-%`))
+        .map((r) => r.queue_number);
+      return t.get(`INSERT INTO requests (user_id, full_name, address, doc_type, purpose, fee, status, queue_number, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, 'submitted', ?, ?, ?) RETURNING id`,
+        req.user.id, req.body.fullName.trim(), req.body.address.trim(), req.body.docType,
+        req.body.purpose.trim(), fee, nextQueueNumber(now, existing), now, now);
+    });
+    res.status(201).json(toRequest(await findRequest(result.id)));
   });
 
   // Edit: only the owner, only while still "submitted"
-  router.put('/:id', requireRole('resident'), (req, res) => {
-    const row = findVisibleRequest(req);
+  router.put('/:id', requireRole('resident'), async (req, res) => {
+    const row = await findVisibleRequest(req);
     if (row.status !== 'submitted') throw new HttpError(409, 'Only submitted requests can be edited.');
     const merged = {
       fullName: req.body.fullName ?? row.full_name,
@@ -147,24 +145,24 @@ export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, relea
     } catch (err) {
       throw new HttpError(400, err.message);
     }
-    db.prepare(`UPDATE requests SET full_name = ?, address = ?, doc_type = ?, purpose = ?, fee = ?, updated_at = ?
-                WHERE id = ?`)
-      .run(merged.fullName.trim(), merged.address.trim(), merged.docType, merged.purpose.trim(),
+    await db.run(`UPDATE requests SET full_name = ?, address = ?, doc_type = ?, purpose = ?, fee = ?, updated_at = ?
+                WHERE id = ?`,
+      merged.fullName.trim(), merged.address.trim(), merged.docType, merged.purpose.trim(),
         computeFee(merged.docType), new Date().toISOString(), row.id);
-    res.json(toRequest(findRequest(row.id)));
+    res.json(toRequest(await findRequest(row.id)));
   });
 
   // Cancel: only the owner, only while still "submitted"
-  router.delete('/:id', requireRole('resident'), (req, res) => {
-    const row = findVisibleRequest(req);
+  router.delete('/:id', requireRole('resident'), async (req, res) => {
+    const row = await findVisibleRequest(req);
     if (row.status !== 'submitted') throw new HttpError(409, 'Only submitted requests can be cancelled.');
-    db.prepare('DELETE FROM requests WHERE id = ?').run(row.id);
+    await db.run('DELETE FROM requests WHERE id = ?', row.id);
     res.status(204).end();
   });
 
   // Secretary moves a request to the next status. Releasing needs the receiver's name.
   router.put('/:id/status', requireRole('secretary'), async (req, res) => {
-    const row = findRequest(req.params.id);
+    const row = await findRequest(req.params.id);
     const next = req.body?.status;
     if (!STATUSES.includes(next)) throw new HttpError(400, `Unknown status: ${next}`);
     if (!canTransition(row.status, next)) {
@@ -182,25 +180,23 @@ export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, relea
       // file log first: if it fails, nothing in the database has changed yet
       await mkdir(path.dirname(releaseLogFile), { recursive: true });
       await saveReleaseLog(releaseLogFile, { requestId: row.id, releasedBy: req.user.id, receiver });
-      db.exec('BEGIN');
-      try {
-        db.prepare('INSERT INTO release_log (request_id, released_by, receiver, released_at) VALUES (?, ?, ?, ?)')
-          .run(row.id, req.user.id, receiver, now);
-        db.prepare('UPDATE requests SET status = ?, updated_at = ? WHERE id = ?').run(next, now, row.id);
-        db.exec('COMMIT');
-      } catch (err) {
-        db.exec('ROLLBACK');
-        throw err;
-      }
+      await db.tx(async (t) => {
+        // "AND status = ?" stops a double click from releasing twice
+        const { changes } = await t.run('UPDATE requests SET status = ?, updated_at = ? WHERE id = ? AND status = ?',
+          next, now, row.id, row.status);
+        if (!changes) throw new HttpError(409, 'This request was just updated. Refresh and try again.');
+        await t.run('INSERT INTO release_log (request_id, released_by, receiver, released_at) VALUES (?, ?, ?, ?)',
+          row.id, req.user.id, receiver, now);
+      });
     } else {
-      db.prepare('UPDATE requests SET status = ?, updated_at = ? WHERE id = ?').run(next, now, row.id);
+      await db.run('UPDATE requests SET status = ?, updated_at = ? WHERE id = ?', next, now, row.id);
     }
-    res.json(toRequest(findRequest(row.id)));
+    res.json(toRequest(await findRequest(row.id)));
   });
 
   // Resident starts a HitPay TEST payment. The amount is read from the database.
   router.post('/:id/pay', requireRole('resident'), async (req, res) => {
-    const row = findVisibleRequest(req);
+    const row = await findVisibleRequest(req);
     if (row.status !== 'for_payment') throw new HttpError(409, 'This request is not waiting for payment.');
     if (!process.env.HITPAY_API_KEY) throw new HttpError(503, 'Payments are not set up yet. Add the HitPay sandbox key to .env.');
 
@@ -211,9 +207,9 @@ export function requestRoutes(db, { createInvoice, fetchQrPng = goQrFetch, relea
       throw new HttpError(502, `The payment service did not answer. Please try again. (${err.message})`);
     }
     const now = new Date().toISOString();
-    db.prepare(`INSERT INTO payments (request_id, invoice_id, checkout_url, amount, status, created_at, updated_at)
-                VALUES (?, ?, ?, ?, 'pending', ?, ?)`)
-      .run(row.id, invoice.invoiceId, invoice.checkoutUrl, row.fee, now, now);
+    await db.run(`INSERT INTO payments (request_id, invoice_id, checkout_url, amount, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
+      row.id, invoice.invoiceId, invoice.checkoutUrl, row.fee, now, now);
     res.status(201).json({ checkoutUrl: invoice.checkoutUrl, testMode: true });
   });
 
