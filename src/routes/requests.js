@@ -8,7 +8,7 @@ import { writeReleaseLog } from '../services/release.js';
 import { claimStubText, fetchQrPng as goQrFetch, QrServiceError } from '../services/qr.js';
 import { requireLogin, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errors.js';
-import { notifyReady, sendReadyEmail as resendSend } from '../services/email.js';
+import { notifyReady, sendReadyEmail as defaultSend } from '../services/email.js';
 
 const STAFF = ['secretary', 'captain'];
 const RELEASE_LOG_FILE = path.join('data', 'release-log.jsonl');
@@ -31,7 +31,7 @@ export function toRequest(row) {
 }
 
 export function requestRoutes(db, {
-  createInvoice, fetchQrPng = goQrFetch, releaseLogFile = RELEASE_LOG_FILE, sendReadyEmail = resendSend,
+  createInvoice, fetchQrPng = goQrFetch, releaseLogFile = RELEASE_LOG_FILE, sendReadyEmail = defaultSend,
 }) {
   const router = Router();
   const saveReleaseLog = promisify(writeReleaseLog);   // callback API -> Promise

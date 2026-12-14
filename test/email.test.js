@@ -12,38 +12,39 @@ const job = {
 };
 
 function setEnv() {
-  process.env.RESEND_API_KEY = 'test-key';
+  process.env.BREVO_API_KEY = 'test-key';
+  process.env.MAIL_FROM_EMAIL = 'barangay@gmail.com';
 }
 function clearEnv() {
-  for (const k of ['RESEND_API_KEY', 'EMAIL_FROM', 'RESEND_API_URL']) delete process.env[k];
+  for (const k of ['BREVO_API_KEY', 'MAIL_FROM_EMAIL', 'MAIL_FROM_NAME', 'BREVO_API_URL']) delete process.env[k];
 }
 
-describe('Resend email service (fetch mocked)', () => {
+describe('Brevo email service (fetch mocked)', () => {
   beforeEach(setEnv);
   afterEach(clearEnv);
 
-  test('success: posts to Resend with the bearer key, sender, recipient and message', async () => {
-    const fetchFn = mock.fn(async () => json({ id: 'email-123' }));
+  test('success: posts to Brevo with the api-key, sender, recipient and message', async () => {
+    const fetchFn = mock.fn(async () => json({ messageId: '<abc@brevo>' }, 201));
     const result = await sendReadyEmail(job, fetchFn);
-    assert.deepEqual(result, { messageId: 'email-123' });
+    assert.deepEqual(result, { messageId: '<abc@brevo>' });
     const [url, options] = fetchFn.mock.calls[0].arguments;
-    assert.equal(url, 'https://api.resend.com/emails');
-    assert.equal(options.headers.Authorization, 'Bearer test-key');
+    assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(options.headers['api-key'], 'test-key');
     assert.ok(options.signal, 'a timeout signal is passed');
     const body = JSON.parse(options.body);
-    assert.match(body.from, /onboarding@resend\.dev/);
-    assert.deepEqual(body.to, ['ana@example.com']);
+    assert.deepEqual(body.sender, { name: 'Barangay San Isidro', email: 'barangay@gmail.com' });
+    assert.deepEqual(body.to, [{ email: 'ana@example.com', name: 'Ana Reyes' }]);
     assert.match(body.subject, /Barangay Clearance is ready for release \(2026-12-12-006\)/);
-    assert.match(body.text, /claim\.html\?id=6/);
+    assert.match(body.textContent, /claim\.html\?id=6/);
   });
 
-  test('EMAIL_FROM and RESEND_API_URL can be changed', async () => {
-    process.env.RESEND_API_URL = 'https://resend.example';
-    process.env.EMAIL_FROM = 'Barangay <noreply@barangay.example>';
-    const fetchFn = mock.fn(async () => json({ id: 'x' }));
+  test('MAIL_FROM_NAME and BREVO_API_URL can be changed', async () => {
+    process.env.BREVO_API_URL = 'https://brevo.example/v3';
+    process.env.MAIL_FROM_NAME = 'Brgy Hall';
+    const fetchFn = mock.fn(async () => json({}, 201));
     await sendReadyEmail(job, fetchFn);
-    assert.equal(fetchFn.mock.calls[0].arguments[0], 'https://resend.example/emails');
-    assert.equal(JSON.parse(fetchFn.mock.calls[0].arguments[1].body).from, 'Barangay <noreply@barangay.example>');
+    assert.equal(fetchFn.mock.calls[0].arguments[0], 'https://brevo.example/v3/smtp/email');
+    assert.equal(JSON.parse(fetchFn.mock.calls[0].arguments[1].body).sender.name, 'Brgy Hall');
   });
 
   test('not set up: nothing is sent', async () => {
@@ -54,15 +55,15 @@ describe('Resend email service (fetch mocked)', () => {
     assert.equal(fetchFn.mock.callCount(), 0);
   });
 
-  test('error: timeout, network down, bad key, rate limit, other recipient than the account owner', async () => {
+  test('error: timeout, network down, bad key, rate limit, sender not verified', async () => {
     await assert.rejects(sendReadyEmail(job, async () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }); }), /took too long/);
     await assert.rejects(sendReadyEmail(job, async () => { throw new TypeError('fetch failed'); }), /could not be reached/);
     await assert.rejects(sendReadyEmail(job, async () => json({}, 401)), /did not accept the API key/);
     await assert.rejects(sendReadyEmail(job, async () => json({}, 429)), /busy/);
     await assert.rejects(
-      sendReadyEmail(job, async () => json({ message: 'You can only send testing emails to your own email address' }, 403)),
-      (err) => err instanceof EmailServiceError && /only sends to the email of the account owner/.test(err.message));
-    await assert.rejects(sendReadyEmail(job, async () => json({ message: 'Invalid `to` field' }, 422)), /error 422: Invalid/);
+      sendReadyEmail(job, async () => json({ message: 'Sender is not valid' }, 400)),
+      (err) => err instanceof EmailServiceError && /Verify MAIL_FROM_EMAIL in Brevo/.test(err.message));
+    await assert.rejects(sendReadyEmail(job, async () => json({ message: 'Invalid email' }, 400)), /error 400: Invalid email/);
   });
 
   test('boundary: an account without an email address is refused before any fetch', async () => {
@@ -109,7 +110,7 @@ describe('notifyReady', () => {
     db.close();
   });
 
-  test('with the real sender and no Resend key it quietly does nothing', async () => {
+  test('with the real sender and no Brevo settings it quietly does nothing', async () => {
     clearEnv();
     const db = openDb(':memory:');
     seed(db);

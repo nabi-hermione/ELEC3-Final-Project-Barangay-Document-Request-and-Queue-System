@@ -1,10 +1,10 @@
 import express, { Router } from 'express';
 import { parseWebhook, verifyWebhook } from '../services/payments.js';
 import { canTransition } from '../services/requests.js';
-import { notifyReady, sendReadyEmail as resendSend } from '../services/email.js';
+import { notifyReady, sendReadyEmail as defaultSend } from '../services/email.js';
 
 // HitPay calls this after a TEST payment. The HMAC signature must match our salt.
-export function paymentRoutes(db, { sendReadyEmail = resendSend } = {}) {
+export function paymentRoutes(db, { sendReadyEmail = defaultSend } = {}) {
   const router = Router();
 
   router.post('/webhook', express.urlencoded({ extended: false }), (req, res) => {
