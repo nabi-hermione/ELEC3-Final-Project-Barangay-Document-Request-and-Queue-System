@@ -85,8 +85,8 @@ describe('buildReadyEmail', () => {
 
 describe('notifyReady', () => {
   test('looks up the resident, sends, and reports sent', async () => {
-    const db = openDb(':memory:');
-    seed(db);
+    const db = await openDb(':memory:');
+    await seed(db);
     const send = mock.fn(async () => ({}));
     const request = db.prepare("SELECT r.id, r.queue_number FROM requests r JOIN users u ON u.id = r.user_id WHERE u.email = 'resident1@example.com' LIMIT 1").get();
     assert.deepEqual(await notifyReady(db, request.id, send), { sent: true });
@@ -96,8 +96,8 @@ describe('notifyReady', () => {
   });
 
   test('never throws: a failing send or a missing request just reports not sent', async () => {
-    const db = openDb(':memory:');
-    seed(db);
+    const db = await openDb(':memory:');
+    await seed(db);
     const warn = mock.method(console, 'warn', () => {});
     try {
       const failed = await notifyReady(db, 1, async () => { throw new EmailServiceError('The email service took too long.'); });
@@ -112,8 +112,8 @@ describe('notifyReady', () => {
 
   test('with the real sender and no Brevo settings it quietly does nothing', async () => {
     clearEnv();
-    const db = openDb(':memory:');
-    seed(db);
+    const db = await openDb(':memory:');
+    await seed(db);
     assert.deepEqual(await notifyReady(db, 1), { sent: false, reason: 'not set up' });
     db.close();
   });

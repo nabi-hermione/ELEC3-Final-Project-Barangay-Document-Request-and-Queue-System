@@ -1,6 +1,6 @@
 // Sample data: npm run seed  (wipes the tables and adds fresh fake data)
 import { pathToFileURL } from 'node:url';
-import { openDb } from './index.js';
+import { isEmpty, openDb } from './index.js';
 import { hashPassword } from '../services/auth.js';
 import { computeFee } from '../services/requests.js';
 import { formatQueueNumber, toDateStr } from '../services/queue.js';
@@ -23,11 +23,19 @@ const residentAddress = (n) => `${10 + n} ${STREETS[n % STREETS.length]}, Barang
 
 export const TEST_PASSWORDS = { resident: 'Resident123!', secretary: 'Secretary123!', captain: 'Captain123!' };
 
-export function seed(db, { today = new Date() } = {}) {
-  db.exec('DELETE FROM release_log; DELETE FROM payments; DELETE FROM requests; DELETE FROM users;');
-  db.exec("DELETE FROM sqlite_sequence WHERE name IN ('users', 'requests', 'payments', 'release_log');");
+export async function seed(db, { today = new Date() } = {}) {
+  return db.tx((t) => fill(t, today));   // all or nothing
+}
 
-  const addUser = db.prepare('INSERT INTO users (name, email, password_hash, role, address) VALUES (?, ?, ?, ?, ?)');
+async function fill(db, today) {
+  if (db.kind === 'postgres') {
+    await db.run('TRUNCATE release_log, payments, requests, users RESTART IDENTITY');
+  } else {
+    for (const table of ['release_log', 'payments', 'requests', 'users']) await db.run(`DELETE FROM ${table}`);
+    await db.run("DELETE FROM sqlite_sequence WHERE name IN ('users', 'requests', 'payments', 'release_log')");
+  }
+
+  const addUser = 'INSERT INTO users (name, email, password_hash, role, address) VALUES (?, ?, ?, ?, ?) RETURNING id';
   const ids = { resident: [], secretary: [], captain: [] };
   for (const role of Object.keys(ids)) {
     // one scrypt hash per role keeps seeding fast; every password is still hashed
@@ -36,19 +44,19 @@ export function seed(db, { today = new Date() } = {}) {
       const name = `${FIRST[(i - 1) % FIRST.length]} ${LAST[(i * 7 + role.length) % LAST.length]}`;
       // residents get a sample address; staff have none
       const address = role === 'resident' ? residentAddress(i - 1) : null;
-      const result = addUser.run(name, `${role}${i}@example.com`, hash, role, address);
-      ids[role].push(Number(result.lastInsertRowid));
+      const result = await db.get(addUser, name, `${role}${i}@example.com`, hash, role, address);
+      ids[role].push(result.id);
     }
   }
 
-  const addRequest = db.prepare(`INSERT INTO requests
+  const addRequest = `INSERT INTO requests
     (user_id, full_name, address, doc_type, purpose, fee, status, queue_number, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  const addPayment = db.prepare(`INSERT INTO payments
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`;
+  const addPayment = `INSERT INTO payments
     (request_id, invoice_id, checkout_url, amount, status, reference, created_at, updated_at)
-    VALUES (?, ?, NULL, ?, 'paid', ?, ?, ?)`);
-  const addRelease = db.prepare(
-    'INSERT INTO release_log (request_id, released_by, receiver, released_at) VALUES (?, ?, ?, ?)');
+    VALUES (?, ?, NULL, ?, 'paid', ?, ?, ?)`;
+  const addRelease =
+    'INSERT INTO release_log (request_id, released_by, receiver, released_at) VALUES (?, ?, ?, ?)';
 
   const perDay = {};
   for (let i = 0; i < REQUEST_COUNT; i++) {
@@ -59,7 +67,7 @@ export function seed(db, { today = new Date() } = {}) {
     perDay[day] = (perDay[day] ?? 0) + 1;
 
     const userId = ids.resident[i % PER_ROLE];
-    const user = db.prepare('SELECT name, address FROM users WHERE id = ?').get(userId);
+    const user = await db.get('SELECT name, address FROM users WHERE id = ?', userId);
     const docType = DOC_TYPES[i % DOC_TYPES.length];
     const fee = computeFee(docType);
     const status = daysAgo === 0 ? 'submitted'
@@ -67,15 +75,15 @@ export function seed(db, { today = new Date() } = {}) {
         : i % 4 === 1 ? 'ready'
           : fee > 0 ? 'for_payment' : 'ready';
     const createdAt = created.toISOString();
-    const result = addRequest.run(userId, user.name, user.address,
+    const result = await db.get(addRequest, userId, user.name, user.address,
       docType, PURPOSES[i % PURPOSES.length], fee, status, formatQueueNumber(day, perDay[day]), createdAt, createdAt);
-    const requestId = Number(result.lastInsertRowid);
+    const requestId = result.id;
 
     if (fee > 0 && (status === 'ready' || status === 'released')) {
-      addPayment.run(requestId, `test-inv-${requestId}`, fee, `TEST-REF-${1000 + requestId}`, createdAt, createdAt);
+      await db.run(addPayment, requestId, `test-inv-${requestId}`, fee, `TEST-REF-${1000 + requestId}`, createdAt, createdAt);
     }
     if (status === 'released') {
-      addRelease.run(requestId, ids.secretary[i % PER_ROLE], user.name, createdAt);
+      await db.run(addRelease, requestId, ids.secretary[i % PER_ROLE], user.name, createdAt);
     }
   }
   return { users: PER_ROLE * 3, requests: REQUEST_COUNT };
@@ -83,8 +91,14 @@ export function seed(db, { today = new Date() } = {}) {
 
 // Run directly: node src/db/seed.js
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const db = openDb();
-  const counts = seed(db);
-  console.log(`Seeded ${counts.users} users and ${counts.requests} requests.`);
-  console.log('Logins: resident1@example.com / Resident123!, secretary1@example.com / Secretary123!, captain1@example.com / Captain123!');
+  const db = await openDb();
+  // never wipe a real database by accident
+  if (db.kind === 'postgres' && !(await isEmpty(db)) && !process.argv.includes('--force')) {
+    console.log('This database already has users. Run "npm run seed -- --force" to DELETE everything and reseed.');
+  } else {
+    const counts = await seed(db);
+    console.log(`Seeded ${counts.users} users and ${counts.requests} requests.`);
+    console.log('Logins: resident1@example.com / Resident123!, secretary1@example.com / Secretary123!, captain1@example.com / Captain123!');
+  }
+  await db.close();
 }

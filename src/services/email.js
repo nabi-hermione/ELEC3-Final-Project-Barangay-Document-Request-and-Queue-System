@@ -76,8 +76,8 @@ export async function sendReadyEmail({ to, request, claimUrl }, fetchFn = fetch)
 export async function notifyReady(db, requestId, send = sendReadyEmail) {
   try {
     if (!isEmailConfigured() && send === sendReadyEmail) return { sent: false, reason: 'not set up' };
-    const row = db.prepare(`SELECT r.full_name AS fullName, r.doc_type AS docType, r.queue_number AS queueNumber,
-        u.email AS email FROM requests r JOIN users u ON u.id = r.user_id WHERE r.id = ?`).get(Number(requestId));
+    const row = await db.get(`SELECT r.full_name AS "fullName", r.doc_type AS "docType", r.queue_number AS "queueNumber",
+        u.email AS email FROM requests r JOIN users u ON u.id = r.user_id WHERE r.id = ?`, Number(requestId));
     if (!row) return { sent: false, reason: 'request not found' };
     const claimUrl = process.env.APP_URL ? `${process.env.APP_URL}/claim.html?id=${Number(requestId)}` : null;
     await send({ to: { email: row.email, name: row.fullName }, request: row, claimUrl });
