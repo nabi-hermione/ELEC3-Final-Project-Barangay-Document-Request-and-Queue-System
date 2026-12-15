@@ -80,9 +80,10 @@
     ol.steps { margin: .5rem 0 0; padding-left: 1.25rem; }
     ol.steps li { margin-bottom: .45rem; }
     ol.steps li::marker { color: var(--link); font-weight: 700; }
-    .deploy { display: flex; flex-wrap: wrap; gap: .75rem; align-items: stretch; list-style: none; padding: 0; }
-    .deploy li { flex: 1 1 190px; }
-    .deploy li .box { height: 100%; background: var(--card); box-shadow: var(--shadow); }
+    .pipeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; list-style: none; padding: 0; margin: 0; }
+    .pipeline li { position: relative; min-width: 0; }
+    .pipeline li:not(:last-child)::after { content: "→"; position: absolute; top: 50%; right: -1.15rem; transform: translateY(-50%); color: var(--link); font-size: 1.4rem; font-weight: 700; }
+    .pipeline li .box { height: 100%; background: var(--card); box-shadow: var(--shadow); }
     .note { border-left: 6px solid var(--primary); }
     table { width: 100%; border-collapse: collapse; font-size: .95rem; }
     th, td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -96,6 +97,8 @@
       main { padding: 1.25rem .85rem 2rem; }
       .card, .layer { padding: 1rem; }
       .arrow { padding-left: .5rem; }
+      .pipeline { grid-template-columns: 1fr; gap: .75rem; }
+      .pipeline li:not(:last-child)::after { content: "↓"; top: auto; bottom: -.95rem; right: auto; left: 50%; transform: translateX(-50%); }
       header.top nav { margin-left: -.5rem; }
       header.top nav a { padding: .35rem .7rem; font-size: .92rem; }
     }
@@ -248,12 +251,12 @@
     </section>
   </div>
 
-  <h2>Deploy steps</h2>
-  <ol class="deploy">
+  <h2 id="pipeline-title">Build and deployment pipeline</h2>
+  <ol class="pipeline" aria-labelledby="pipeline-title">
     <li><div class="box"><strong>1. Local development <span class="s live">Live</span></strong><small><code>npm install</code>, <code>npm run dev</code>, <code>npm test</code></small></div></li>
     <li><div class="box"><strong>2. GitHub <span class="s live">Live</span></strong><small>Branch per task → pull request → review → merge to <code>main</code></small></div></li>
-    <li><div class="box"><strong>3. Render <span class="s live">Live</span></strong><small>Web service from <code>main</code>, start command <code>npm start</code>, variables from <code>.env.example</code></small></div></li>
-    <li><div class="box"><strong>4. Live link <span class="s live">Live</span></strong><small><a href="https://barangay-document-request-and-queueing.onrender.com">barangay-document-request-and-queueing.onrender.com</a>. <code>APP_URL</code> is set to this URL so HitPay can send the resident back</small></div></li>
+    <li><div class="box"><strong>3. Build/deploy platform <span class="s live">Live</span></strong><small>Render web service from <code>main</code>, start command <code>npm start</code>, variables from <code>.env.example</code></small></div></li>
+    <li><div class="box"><strong>4. Live URL <span class="s live">Live</span></strong><small><a href="https://barangay-document-request-and-queueing.onrender.com">barangay-document-request-and-queueing.onrender.com</a>. <code>APP_URL</code> is set to this URL so HitPay can send the resident back</small></div></li>
   </ol>
 
   <h2>Limits to know</h2>
