@@ -6,7 +6,7 @@ A web system where residents request barangay documents online, pay fees in test
 - **Architecture page:** `/architecture` on the live site, or open [docs/architecture.html](docs/architecture.html)
 - **AI slop comparison page:** `/compare` on the live site
 
-Residents submit requests for a **Barangay Clearance**, **Certificate of Residency** or **Certificate of Indigency**, receive a daily queue number, pay the fee online (test mode), and follow the status of their request until it is released. The project is built with **Node.js and Express**, stores records in **SQLite**, and is deployed on **Render**.
+Residents submit requests for a **Barangay Clearance**, **Certificate of Residency** or **Certificate of Indigency**, receive a daily queue number, pay the fee online (test mode), and follow the status of their request until it is released. The project is built with **Node.js and Express**, stores records in **PostgreSQL** (Neon) when deployed and in **SQLite** when run locally, and is deployed on **Render**.
 
 ---
 
@@ -85,7 +85,8 @@ Every page shows a loading message, an error message and an empty message ("No r
 |---|---|
 | Node.js 22.13+ | JavaScript runtime (ES Modules, `"type": "module"`) |
 | Express 5 | Web server and REST API |
-| SQLite (`node:sqlite`, built into Node) | Database; nothing native to install |
+| PostgreSQL on Neon (`pg`) | Database for the live site (`DATABASE_URL`): data is kept across Render restarts and redeploys |
+| SQLite (`node:sqlite`, built into Node) | Database for local runs and tests; nothing to install |
 | HTML, CSS, JavaScript (no framework) | Frontend pages in `public/` |
 | helmet, cors | Security headers and CORS (third-party middleware) |
 | pdfkit | Makes the monthly report PDF (`src/services/reportPdf.js`) |
@@ -105,7 +106,7 @@ flowchart TB
   U["Users<br/>Resident · Secretary · Captain"] -->|"HTTPS · HTML, CSS, JS"| H["Hosting<br/>Render (live) · localhost:3000"]
   H --> F["Frontend (public/)<br/>login, register, resident, claim,<br/>secretary, captain, architecture, compare"]
   F -->|"fetch · JSON · session cookie"| B["Backend (src/)<br/>Express app → middleware → routes → services"]
-  B -->|"SQL queries (node:sqlite)"| D[("SQLite<br/>users · requests · payments · release_log")]
+  B -->|"SQL queries (pg / node:sqlite)"| D[("PostgreSQL (Neon) online<br/>SQLite locally<br/>users · requests · payments · release_log")]
   B -->|"HTTPS · JSON / PNG"| X["External APIs<br/>goQR · Nager.Date v4"]
   B -->|"HTTPS · create invoice"| P["HitPay sandbox"]
   P -->|"webhook · HMAC checked"| B
@@ -117,7 +118,7 @@ flowchart TB
 | API | Express routes in `src/routes/` that return JSON |
 | Middleware | helmet, cors, `express.json`, `express.static`, logger, sessions and role checks, error handler |
 | Services | Business rules in `src/services/`: validation, fees, status workflow, queue numbers, payments, release log, reports, QR, holidays, PSGC addresses, ready email, passwords |
-| Data | SQLite tables in `src/db/index.js`, plus the release log file and CSV reports in `data/`; PDF reports are made in memory and sent as a download |
+| Data | PostgreSQL (Neon) or SQLite (local), same tables, opened in `src/db/index.js`, plus the release log file and CSV reports in `data/`; PDF reports are made in memory and sent as a download |
 
 ---
 
@@ -225,7 +226,7 @@ Then open http://localhost:3000 (always through the server, not by double-clicki
 | `npm start` | Installs packages and starts the server |
 | `npm run dev` | Starts with auto-restart and reads `.env` |
 | `npm run seed` | Wipes the database and adds fresh sample data |
-| `npm run db:users` | Shows the newest accounts in the SQLite `users` table (no password hashes); add a number for more, e.g. `npm run db:users -- 25` |
+| `npm run db:users` | Shows the newest accounts in the `users` table of the database in use, PostgreSQL if `DATABASE_URL` is set, otherwise SQLite (no password hashes); add a number for more, e.g. `npm run db:users -- 25` |
 | `npm test` | Runs all tests |
 | `npm run test:slop` | Runs our rules against the AI slop version (failures expected) |
 
@@ -242,7 +243,8 @@ Then open http://localhost:3000 (always through the server, not by double-clicki
 | `HITPAY_API_KEY` | HitPay sandbox API key; payments stay off until it is set | from the HitPay dashboard |
 | `HITPAY_SALT` | HitPay webhook salt | from the HitPay dashboard |
 | `HITPAY_BASE_URL` | HitPay API base URL | `https://api.sandbox.hit-pay.com` |
-| `DB_PATH` | SQLite file (optional) | `data/barangay.db` |
+| `DATABASE_URL` | PostgreSQL (Neon) connection URL. When set, the app uses PostgreSQL and data survives restarts. Leave it empty locally to use SQLite | `postgresql://user:password@host/dbname` |
+| `DB_PATH` | SQLite file for local runs (optional) | `data/barangay.db` |
 | `HOLIDAYS_API_URL` | Nager.Date v4 base URL (optional) | `https://nagerholidays.com/api/v4/Holidays` |
 | `PSGC_API_URL` | PSGC base URL (optional) | `https://psgc.gitlab.io/api` |
 | `BREVO_API_KEY` | Brevo API key for the "ready for release" email (without it, no email is sent) | from Brevo: SMTP & API → API Keys |
@@ -272,7 +274,7 @@ npm run seed
 - 20 users per role (resident, secretary, captain), with fake names and hashed passwords. Residents also get a sample address.
 - An older `data/barangay.db` without `users.address` gets the column added on start, so demo accounts are kept.
 - 30 requests over the last 40 days, 5 of them today, in every status, with matching payments and release log rows.
-- The server re-seeds itself when the database is empty, because Render's free tier resets SQLite on restart.
+- The server adds the sample data on start only when the database is empty (the first start). With PostgreSQL the data is kept after that, so restarts and redeploys do not reset it.
 
 ### Test Login Accounts
 
@@ -324,7 +326,7 @@ Saved results: [docs/test-results.txt](docs/test-results.txt)
 
 ### Free-Tier Limits We Hit
 
-- Render's free plan has no permanent disk, so SQLite resets on every restart or redeploy. The app re-seeds itself when the database is empty.
+- Render's free plan has no permanent disk, so we use a **Neon PostgreSQL** database (`DATABASE_URL`). Accounts and requests are kept when the service restarts or redeploys.
 - The service sleeps after inactivity, so the first page load can take a while.
 - Sessions are kept in memory, so everyone is logged out after a restart.
 

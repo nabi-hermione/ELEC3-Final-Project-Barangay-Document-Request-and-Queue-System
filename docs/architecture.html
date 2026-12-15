@@ -128,7 +128,7 @@
     Residents request a Barangay Clearance, Certificate of Residency or Certificate of Indigency online, get a daily queue
     number, pay in HitPay <strong>test mode</strong>, and claim the document with a QR claim stub. The secretary moves each
     request through <em>submitted → for payment → ready → released</em> and keeps a release log. The captain sees a monthly
-    report with CSV and PDF export. One Node.js + Express app serves both the pages and the JSON API, and stores data in SQLite.
+    report with CSV and PDF export. One Node.js + Express app serves both the pages and the JSON API, and stores data in PostgreSQL (Neon) online and SQLite locally.
   </p>
 
   <section class="card" aria-labelledby="legend-title">
@@ -158,7 +158,7 @@
       <div class="boxes">
         <div class="box"><strong>Local PC <span class="s live">Live</span></strong><small><code>npm start</code> → http://localhost:3000</small></div>
         <div class="box"><strong>GitHub <span class="s live">Live</span></strong><small>Source code, branches per member, pull requests</small></div>
-        <div class="box"><strong>Render free tier <span class="s live">Live</span></strong><small><a href="https://barangay-document-request-and-queueing.onrender.com">barangay-document-request-and-queueing.onrender.com</a>. Web service, HTTPS, <code>npm start</code>. Sleeps when idle; SQLite resets on restart, so the app re-seeds</small></div>
+        <div class="box"><strong>Render free tier <span class="s live">Live</span></strong><small><a href="https://barangay-document-request-and-queueing.onrender.com">barangay-document-request-and-queueing.onrender.com</a>. Web service, HTTPS, <code>npm start</code>. Sleeps when idle. Data is kept in Neon PostgreSQL, so restarts do not reset it</small></div>
       </div>
     </section>
     <div class="arrow">Static files from <code>public/</code> · pages call the API with fetch</div>
@@ -184,7 +184,7 @@
         <div class="box"><strong>Services <span class="s live">Live</span></strong><small>requests (rules, fees), queue, release, report, reportPdf (pdfkit), payments, qr, holidays, psgc, email, auth</small></div>
       </div>
     </section>
-    <div class="arrow">SQL queries (<code>node:sqlite</code>) · file writes (<code>fs</code>)</div>
+    <div class="arrow">SQL queries (<code>pg</code> online, <code>node:sqlite</code> locally) · file writes (<code>fs</code>)</div>
 
     <section class="layer" role="listitem">
       <h3><span class="num">5</span> Data</h3>
@@ -258,7 +258,7 @@
 
   <h2>Limits to know</h2>
   <div class="card note">
-    <p>HitPay is <span class="s simulated">Simulated</span> only: it runs on the sandbox key, so no real money moves. Sessions are kept in memory, so everyone is logged out when the server restarts.</p>
+    <p>HitPay is <span class="s simulated">Simulated</span> only: it runs on the sandbox key, so no real money moves. Sessions are kept in memory, so everyone is logged out when the server restarts. Accounts and requests stay, because the live site uses PostgreSQL on Neon (<code>DATABASE_URL</code>).</p>
   </div>
 
   <h2>Routes at a glance</h2>
