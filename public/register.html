@@ -10,25 +10,37 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="/"><img class="logo" src="/img/logo.svg" alt="" width="40" height="40"><span class="brand-text"><span class="brand-name">Barangay San Isidro</span><span class="brand-sub">e-Documents</span></span></a>
+    <a class="brand" href="/">
+      <img class="logo" src="/img/logo.svg" alt="" width="40" height="40">
+      <span class="brand-text">
+        <span class="brand-name">Barangay San Isidro</span>
+        <span class="brand-sub">e-Documents</span>
+      </span>
+    </a>
     <nav><a href="/">Home</a><a href="/login.html">Log in</a></nav>
   </header>
+
   <main id="main">
     <section class="card narrow">
       <p class="eyebrow">For residents</p>
       <h1>Create a resident account</h1>
-      <p class="lead">Create an account to request documents and get a queue number.</p>
+      <p class="lead">Create an account and submit proof of residence to request barangay documents.</p>
+
       <form id="register-form" novalidate>
         <label for="name">Full name</label>
         <input id="name" name="name" autocomplete="name" required minlength="2">
+
         <label for="email">Email</label>
         <input id="email" name="email" type="email" autocomplete="email" required>
+
         <label for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="password-hint">
         <p id="password-hint" class="hint">At least 8 characters.</p>
+
         <fieldset class="address-picker" id="address-picker">
           <legend>Address</legend>
-          <p class="hint">Pick your place from the list (from PSGC, the official list of Philippine places), then add your house number and street. We fill this in on every request, so you do not have to type it again.</p>
+          <p class="hint">Select your province, city or municipality, and barangay from the list. Add your house number and street.</p>
+
           <div class="picker-grid">
             <div>
               <label for="province">Province</label>
@@ -36,35 +48,68 @@
                 <option value="">Loading provinces...</option>
               </select>
             </div>
+
             <div>
               <label for="city">City / Municipality</label>
               <select id="city" disabled>
                 <option value="">Pick a province</option>
               </select>
             </div>
+
             <div>
               <label for="barangay">Barangay</label>
               <select id="barangay" disabled>
                 <option value="">Pick a city</option>
               </select>
             </div>
+
             <div>
               <label for="street">House no. and street</label>
               <input id="street" autocomplete="address-line1" placeholder="e.g. 12 Rizal St.">
             </div>
           </div>
+
           <div id="psgc-message" class="message" aria-live="polite"></div>
+
           <label for="address">Full address</label>
           <input id="address" autocomplete="street-address" required aria-describedby="address-hint">
           <p id="address-hint" class="hint">Filled in from the lists above. You can still edit it.</p>
         </fieldset>
+
+        <fieldset>
+          <legend>Proof of residence</legend>
+          <p class="hint">Upload a valid ID or document that helps the barangay verify that you reside in Barangay San Isidro.</p>
+
+          <label for="id-document">Upload valid ID / proof of residence</label>
+          <input
+            id="id-document"
+            name="idDocument"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            required
+            aria-describedby="id-document-hint"
+          >
+          <p id="id-document-hint" class="hint">
+            Accepted formats: JPG, PNG, WEBP, or PDF. Maximum file size: 5 MB.
+          </p>
+          <p class="hint">
+            Your uploaded document will be reviewed by authorized barangay staff and kept private.
+          </p>
+        </fieldset>
+
         <div id="message" class="message" aria-live="polite"></div>
-        <div class="actions"><button type="submit">Register</button></div>
+
+        <div class="actions">
+          <button type="submit">Submit Registration</button>
+        </div>
       </form>
+
       <p class="hint">Already registered? <a href="/login.html">Log in</a>.</p>
     </section>
   </main>
+
   <footer class="site">Barangay San Isidro e-Documents · Online document requests and queue · Payments run in test mode</footer>
+
   <script type="module" src="/js/register.js"></script>
 </body>
 </html>

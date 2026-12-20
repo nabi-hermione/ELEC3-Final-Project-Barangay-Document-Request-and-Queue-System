@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Residency Verification · Barangay e-Documents</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="top">
+    <a class="brand" href="/">
+      <img class="logo" src="/img/logo.svg" alt="" width="40" height="40">
+      <span class="brand-text">
+        <span class="brand-name">Barangay San Isidro</span>
+        <span class="brand-sub">e-Documents</span>
+      </span>
+    </a>
+    <nav>
+      <button id="logout" class="secondary" type="button">Log out</button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="card narrow">
+      <p class="eyebrow">Resident account</p>
+      <h1>Residency Verification</h1>
+      <p class="lead">Hello, <strong id="applicant-name">Resident</strong>.</p>
+
+      <div id="loading" class="message loading" role="status">
+        Checking your application...
+      </div>
+
+      <section id="pending-panel" hidden>
+        <p class="badge pending">Pending verification</p>
+        <h2>Application under review</h2>
+        <p>
+          Your registration and proof of residence have been submitted.
+          The barangay secretary will review your application.
+        </p>
+        <p class="hint">
+          You cannot submit document requests until your residency is verified.
+          Please check this page again later.
+        </p>
+      </section>
+
+      <section id="rejected-panel" hidden>
+        <p class="badge rejected">Verification rejected</p>
+        <h2>Application not approved</h2>
+        <p>
+          Your residency verification was not approved.
+          Please contact the barangay secretary for assistance.
+        </p>
+        <div id="rejection-note" class="message error" hidden></div>
+        <p class="hint">
+          Do not create another account. Ask the barangay office how to correct
+          or resubmit your proof of residence.
+        </p>
+      </section>
+
+      <section id="verified-panel" hidden>
+        <p class="badge verified">Verified</p>
+        <h2>Your residency is verified!</h2>
+        <p>You may now access resident services and submit document requests.</p>
+        <div class="actions">
+          <a class="button" href="/resident.html">Go to resident dashboard</a>
+        </div>
+      </section>
+
+      <div id="page-message" class="message" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="site">
+    Barangay San Isidro e-Documents · Online document requests and queue
+  </footer>
+
+  <script type="module" src="/js/verification.js"></script>
+</body>
+</html>
