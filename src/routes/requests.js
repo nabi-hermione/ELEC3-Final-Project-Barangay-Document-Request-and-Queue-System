@@ -14,7 +14,7 @@ import { notifyReady, sendReadyEmail as defaultSend } from '../services/email.js
 const STAFF = ['secretary', 'captain'];
 const RELEASE_LOG_FILE = path.join('data', 'release-log.jsonl');
 
-// database row (snake_case) -> JSON for the pages (camelCase)
+// Database row (snake_case) -> JSON for the pages (camelCase)
 export function toRequest(row) {
   return {
     id: row.id,
@@ -32,10 +32,32 @@ export function toRequest(row) {
 }
 
 export function requestRoutes(db, {
-  createInvoice, fetchQrPng = goQrFetch, releaseLogFile = RELEASE_LOG_FILE, sendReadyEmail = defaultSend,
+  createInvoice,
+  fetchQrPng = goQrFetch,
+  releaseLogFile = RELEASE_LOG_FILE,
+  sendReadyEmail = defaultSend,
 }) {
   const router = Router();
   const saveReleaseLog = promisify(writeReleaseLog);
+
+  // Residents must be verified before accessing resident request features.
+  async function requireVerifiedResident(req, res, next) {
+    if (req.user.role !== 'resident') return next();
+
+    const user = await db.get(
+      'SELECT verification_status FROM users WHERE id = ?',
+      req.user.id,
+    );
+
+    if (!user || user.verification_status !== 'verified') {
+      throw new HttpError(
+        403,
+        'Your residency is not yet verified. Please wait for the barangay secretary to review your application.',
+      );
+    }
+
+    return next();
+  }
 
   async function findRequest(id) {
     const row = await db.get('SELECT * FROM requests WHERE id = ?', Number(id));
@@ -46,14 +68,16 @@ export function requestRoutes(db, {
   // Residents only see their own requests; staff see everything.
   async function findVisibleRequest(req) {
     const row = await findRequest(req.params.id);
+
     if (req.user.role === 'resident' && row.user_id !== req.user.id) {
       throw new HttpError(404, 'Request not found.');
     }
+
     return row;
   }
 
   // GET /api/requests?status=ready&date=2026-12-11
-  router.get('/', requireLogin, async (req, res) => {
+  router.get('/', requireLogin, requireVerifiedResident, async (req, res) => {
     const where = [];
     const params = [];
 
@@ -66,22 +90,28 @@ export function requestRoutes(db, {
       if (!STATUSES.includes(req.query.status)) {
         throw new HttpError(400, `Unknown status: ${req.query.status}`);
       }
+
       where.push('status = ?');
       params.push(req.query.status);
     }
 
     if (req.query.date) {
       let day;
+
       try {
         day = toDateStr(req.query.date);
       } catch {
         throw new HttpError(400, 'date must look like 2026-12-11');
       }
+
       where.push('queue_number LIKE ?');
       params.push(`${day}-%`);
     }
 
-    const sql = `SELECT * FROM requests ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC`;
+    const sql = `SELECT * FROM requests ${
+      where.length ? 'WHERE ' + where.join(' AND ') : ''
+    } ORDER BY created_at DESC`;
+
     res.json((await db.all(sql, ...params)).map(toRequest));
   });
 
@@ -91,11 +121,12 @@ export function requestRoutes(db, {
       "SELECT * FROM requests WHERE queue_number LIKE ? AND status != 'released' ORDER BY queue_number",
       `${toDateStr(new Date())}-%`,
     );
+
     res.json(rows.map(toRequest));
   });
 
   // Get one request with payment and release details
-  router.get('/:id', requireLogin, async (req, res) => {
+  router.get('/:id', requireLogin, requireVerifiedResident, async (req, res) => {
     const row = await findVisibleRequest(req);
 
     const payment = await db.get(
@@ -108,15 +139,22 @@ export function requestRoutes(db, {
       row.id,
     );
 
-    res.json({ ...toRequest(row), payment: payment ?? null, release: release ?? null });
+    res.json({
+      ...toRequest(row),
+      payment: payment ?? null,
+      release: release ?? null,
+    });
   });
 
   // View/download the resident's released certification soft copy
-  router.get('/:id/certificate', requireLogin, async (req, res) => {
+  router.get('/:id/certificate', requireLogin, requireVerifiedResident, async (req, res) => {
     const row = await findVisibleRequest(req);
 
     if (row.status !== 'released') {
-      throw new HttpError(409, 'The soft copy is available only after the document has been released.');
+      throw new HttpError(
+        409,
+        'The soft copy is available only after the document has been released.',
+      );
     }
 
     const release = await db.get(
@@ -137,24 +175,33 @@ export function requestRoutes(db, {
   });
 
   // Claim stub QR (PNG from goQR), only once the document is ready
-  router.get('/:id/qr', requireLogin, async (req, res) => {
+  router.get('/:id/qr', requireLogin, requireVerifiedResident, async (req, res) => {
     const row = await findVisibleRequest(req);
 
     if (row.status !== 'ready' && row.status !== 'released') {
-      throw new HttpError(409, 'The claim stub is available once the document is ready.');
+      throw new HttpError(
+        409,
+        'The claim stub is available once the document is ready.',
+      );
     }
 
     try {
       const png = await fetchQrPng(claimStubText(row));
-      res.type('png').set('Cache-Control', 'private, max-age=86400').send(png);
+
+      res.type('png')
+        .set('Cache-Control', 'private, max-age=86400')
+        .send(png);
     } catch (err) {
-      if (err instanceof QrServiceError) throw new HttpError(503, err.message);
+      if (err instanceof QrServiceError) {
+        throw new HttpError(503, err.message);
+      }
+
       throw err;
     }
   });
 
   // Create a document request
-  router.post('/', requireRole('resident'), async (req, res) => {
+  router.post('/', requireRole('resident'), requireVerifiedResident, async (req, res) => {
     try {
       validateRequest(req.body);
     } catch (err) {
@@ -192,7 +239,7 @@ export function requestRoutes(db, {
   });
 
   // Edit: only the owner, only while still submitted
-  router.put('/:id', requireRole('resident'), async (req, res) => {
+  router.put('/:id', requireRole('resident'), requireVerifiedResident, async (req, res) => {
     const row = await findVisibleRequest(req);
 
     if (row.status !== 'submitted') {
@@ -228,7 +275,7 @@ export function requestRoutes(db, {
   });
 
   // Cancel: only the owner, only while still submitted
-  router.delete('/:id', requireRole('resident'), async (req, res) => {
+  router.delete('/:id', requireRole('resident'), requireVerifiedResident, async (req, res) => {
     const row = await findVisibleRequest(req);
 
     if (row.status !== 'submitted') {
@@ -266,7 +313,10 @@ export function requestRoutes(db, {
       const receiver = String(req.body.receiver ?? '').trim();
 
       if (receiver.length < 2) {
-        throw new HttpError(400, 'Enter the name of the person who received the document.');
+        throw new HttpError(
+          400,
+          'Enter the name of the person who received the document.',
+        );
       }
 
       await mkdir(path.dirname(releaseLogFile), { recursive: true });
@@ -287,7 +337,10 @@ export function requestRoutes(db, {
         );
 
         if (!changes) {
-          throw new HttpError(409, 'This request was just updated. Refresh and try again.');
+          throw new HttpError(
+            409,
+            'This request was just updated. Refresh and try again.',
+          );
         }
 
         await t.run(
@@ -316,7 +369,7 @@ export function requestRoutes(db, {
   });
 
   // Resident starts a HitPay TEST payment
-  router.post('/:id/pay', requireRole('resident'), async (req, res) => {
+  router.post('/:id/pay', requireRole('resident'), requireVerifiedResident, async (req, res) => {
     const row = await findVisibleRequest(req);
 
     if (row.status !== 'for_payment') {
@@ -324,7 +377,10 @@ export function requestRoutes(db, {
     }
 
     if (!process.env.HITPAY_API_KEY) {
-      throw new HttpError(503, 'Payments are not set up yet. Add the HitPay sandbox key to .env.');
+      throw new HttpError(
+        503,
+        'Payments are not set up yet. Add the HitPay sandbox key to .env.',
+      );
     }
 
     let invoice;
@@ -336,7 +392,10 @@ export function requestRoutes(db, {
         docType: row.doc_type,
       });
     } catch (err) {
-      throw new HttpError(502, `The payment service did not answer. Please try again. (${err.message})`);
+      throw new HttpError(
+        502,
+        `The payment service did not answer. Please try again. (${err.message})`,
+      );
     }
 
     const now = new Date().toISOString();
@@ -352,7 +411,10 @@ export function requestRoutes(db, {
       now,
     );
 
-    res.status(201).json({ checkoutUrl: invoice.checkoutUrl, testMode: true });
+    res.status(201).json({
+      checkoutUrl: invoice.checkoutUrl,
+      testMode: true,
+    });
   });
 
   return router;

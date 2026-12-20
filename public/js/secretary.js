@@ -187,6 +187,110 @@ function renderPaginatedTable(key, bodySelector, paginationSelector, rowRenderer
   `;
 }
 
+// Resident verification
+async function loadPendingApplications() {
+  const body = $('#verification-rows');
+  const message = $('#verification-message');
+
+  setMessage(message, 'loading', 'Loading pending applications...');
+
+  try {
+    const applicants = await api('GET', '/api/verification/pending');
+
+    body.innerHTML = applicants.length
+      ? applicants.map((applicant) => `
+        <tr>
+          <td>
+            <strong>${esc(applicant.name)}</strong><br>
+            <span class="hint">Resident ID: ${applicant.id}</span>
+          </td>
+          <td>${esc(applicant.email)}</td>
+          <td>${esc(applicant.address || 'No address provided')}</td>
+          <td>${esc(shortDate(applicant.createdAt))}</td>
+          <td>
+            <a
+              href="/api/verification/${encodeURIComponent(applicant.id)}/id-document"
+              target="_blank"
+              rel="noopener noreferrer">
+              View uploaded ID
+            </a><br>
+            <span class="hint">${esc(applicant.idDocumentName || 'Uploaded document')}</span>
+          </td>
+          <td>
+            <div class="actions">
+              <button
+                type="button"
+                data-verification-id="${applicant.id}"
+                data-verification-status="verified">
+                Approve
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                data-verification-id="${applicant.id}"
+                data-verification-status="rejected">
+                Reject
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('')
+      : '<tr><td colspan="6">No pending resident applications.</td></tr>';
+
+    addMobileLabels(body);
+    clearMessage(message);
+  } catch (err) {
+    body.innerHTML = '';
+    setMessage(message, 'error', err.message);
+  }
+}
+
+async function reviewApplication(id, status) {
+  const action = status === 'verified' ? 'approve' : 'reject';
+
+  const note = window.prompt(
+    status === 'verified'
+      ? 'Optional verification note:'
+      : 'Reason for rejection (optional):',
+    '',
+  );
+
+  if (note === null) return;
+
+  if (note.length > 500) {
+    setMessage(
+      $('#verification-message'),
+      'error',
+      'The verification note must be 500 characters or fewer.',
+    );
+    return;
+  }
+
+  const ok = await confirmDialog(
+    `Are you sure you want to ${action} this resident application?`,
+    `Yes, ${action}`,
+  );
+
+  if (!ok) return;
+
+  const message = $('#verification-message');
+
+  setMessage(message, 'loading', 'Saving verification decision...');
+
+  try {
+    const result = await api('PUT', `/api/verification/${id}`, {
+      status,
+      note,
+    });
+
+    setMessage(message, 'success', result.message || `Resident application ${action}d successfully.`);
+
+    await loadPendingApplications();
+  } catch (err) {
+    setMessage(message, 'error', err.message);
+  }
+}
+
 async function loadQueue() {
   await loadTable({
     url: '/api/requests/queue/today',
@@ -205,13 +309,23 @@ async function loadList() {
   setMessage(message, 'loading', 'Loading requests...');
 
   try {
-    const items = await api('GET', `/api/requests${status ? `?status=${encodeURIComponent(status)}` : ''}`);
+    const items = await api(
+      'GET',
+      `/api/requests${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+    );
 
     state.items = items;
     state.page = 1;
 
     clearMessage(message);
-    renderPaginatedTable('list', '#list-rows', '#list-pagination', listRow, 'No requests yet.');
+
+    renderPaginatedTable(
+      'list',
+      '#list-rows',
+      '#list-pagination',
+      listRow,
+      'No requests yet.',
+    );
   } catch (err) {
     state.items = [];
     $('#list-rows').innerHTML = '';
@@ -227,7 +341,11 @@ async function loadReleaseChoices() {
     const ready = await api('GET', '/api/requests?status=ready');
 
     select.innerHTML = ready.length
-      ? ready.map((r) => `<option value="${r.id}">${esc(r.queueNumber)} · ${esc(r.fullName)} · ${esc(DOC_LABELS[r.docType] ?? r.docType)}</option>`).join('')
+      ? ready.map((r) => `
+        <option value="${r.id}">
+          ${esc(r.queueNumber)} · ${esc(r.fullName)} · ${esc(DOC_LABELS[r.docType] ?? r.docType)}
+        </option>
+      `).join('')
       : '<option value="">No documents ready for release</option>';
   } catch (err) {
     select.innerHTML = '<option value="">Could not load requests</option>';
@@ -250,7 +368,14 @@ async function loadLog() {
     calendarState.releases = items;
 
     clearMessage(message);
-    renderPaginatedTable('log', '#log-rows', '#log-pagination', logRow, 'No documents released yet.');
+
+    renderPaginatedTable(
+      'log',
+      '#log-rows',
+      '#log-pagination',
+      logRow,
+      'No documents released yet.',
+    );
 
     await renderCalendar();
   } catch (err) {
@@ -258,7 +383,9 @@ async function loadLog() {
     calendarState.releases = [];
     $('#log-rows').innerHTML = '';
     $('#log-pagination').innerHTML = '';
+
     setMessage(message, 'error', err.message);
+
     await renderCalendar();
   }
 }
@@ -439,6 +566,7 @@ $('#calendar-grid').addEventListener('click', (event) => {
 });
 
 const refreshAll = () => Promise.all([
+  loadPendingApplications(),
   loadQueue(),
   loadList(),
   loadReleaseChoices(),
@@ -455,7 +583,9 @@ async function changeStatus(id, status, queueNumber) {
 
   try {
     await api('PUT', `/api/requests/${id}/status`, { status });
+
     setMessage(pageMessage, 'success', `Request ${queueNumber} updated.`);
+
     await refreshAll();
   } catch (err) {
     setMessage(pageMessage, 'error', err.message);
@@ -477,9 +607,26 @@ for (const body of [$('#queue-rows'), $('#list-rows')]) {
       return;
     }
 
-    changeStatus(button.dataset.id, button.dataset.status, button.dataset.queue);
+    changeStatus(
+      button.dataset.id,
+      button.dataset.status,
+      button.dataset.queue,
+    );
   });
 }
+
+// Resident verification button events
+$('#verification-rows').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-verification-id]');
+  if (!button) return;
+
+  reviewApplication(
+    button.dataset.verificationId,
+    button.dataset.verificationStatus,
+  );
+});
+
+$('#refresh-verification').addEventListener('click', loadPendingApplications);
 
 // Pagination button events
 $('#list-pagination').addEventListener('click', (event) => {
@@ -488,7 +635,13 @@ $('#list-pagination').addEventListener('click', (event) => {
 
   paginationState.list.page = Number(button.dataset.page);
 
-  renderPaginatedTable('list', '#list-rows', '#list-pagination', listRow, 'No requests yet.');
+  renderPaginatedTable(
+    'list',
+    '#list-rows',
+    '#list-pagination',
+    listRow,
+    'No requests yet.',
+  );
 });
 
 $('#log-pagination').addEventListener('click', (event) => {
@@ -497,7 +650,13 @@ $('#log-pagination').addEventListener('click', (event) => {
 
   paginationState.log.page = Number(button.dataset.page);
 
-  renderPaginatedTable('log', '#log-rows', '#log-pagination', logRow, 'No documents released yet.');
+  renderPaginatedTable(
+    'log',
+    '#log-rows',
+    '#log-pagination',
+    logRow,
+    'No documents released yet.',
+  );
 });
 
 $('#status-filter').addEventListener('change', loadList);
@@ -518,16 +677,24 @@ $('#release-form').addEventListener('submit', async (event) => {
   }
 
   const label = $('#release-request').selectedOptions[0].textContent;
-  const ok = await confirmDialog(`Release ${label} to ${receiver}?`, 'Yes, release');
+
+  const ok = await confirmDialog(
+    `Release ${label} to ${receiver}?`,
+    'Yes, release',
+  );
 
   if (!ok) return;
 
   setMessage(message, 'loading', 'Releasing...');
 
   try {
-    await api('PUT', `/api/requests/${id}/status`, { status: 'released', receiver });
+    await api('PUT', `/api/requests/${id}/status`, {
+      status: 'released',
+      receiver,
+    });
 
     setMessage(message, 'success', `Released to ${receiver}.`);
+
     $('#receiver').value = '';
 
     await refreshAll();
